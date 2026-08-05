@@ -92,7 +92,7 @@ def test_run_daily_writes_obsidian_when_enabled(monkeypatch, tmp_path):
         source_name = "fake"
 
         def fetch(self):
-            return [TenderItem(title="国家税务总局云南省税务局培训项目", source="fake", url="https://x/1")]
+            return [TenderItem(title="目标地区税务局培训项目", source="fake", url="https://x/1")]
 
     class FakeNotifier:
         def send_text(self, text: str):
@@ -106,19 +106,19 @@ def test_run_daily_writes_obsidian_when_enabled(monkeypatch, tmp_path):
     monkeypatch.setattr(sched_mod, "build_crawlers", lambda config: [FakeCrawler()])
     monkeypatch.setattr(sched_mod, "build_notifier", lambda config: FakeNotifier())
     config = {
-        "keywords": ["云南 税务局"],
+        "keywords": ["税务局"],
         "keyword_mode": "any",
         "crawlers": {"fake": {"enabled": True}},
         "delivery": {"type": "console"},
         "schedule": {"time": "08:30"},
         "db_path": str(tmp_path / "seen.db"),
-        "obsidian": {"vault_path": str(vault), "section": "03-业务与项目/云滇运营管理专区", "auto_write": True},
+        "obsidian": {"vault_path": str(vault), "section": "03-业务与项目/运营管理专区", "auto_write": True},
     }
     run_daily(config)
 
-    section = vault / "03-业务与项目/云滇运营管理专区"
+    section = vault / "03-业务与项目/运营管理专区"
     cards = list(section.glob("*.md"))
     names = [p.name for p in cards]
-    assert any("国家税务总局云南省税务局培训项目" in n for n in names)  # 明细卡
-    assert any("云滇业务机会日报" in n for n in names)                    # 汇总日报卡
-    assert "云南省税务局培训项目" in (section / [n for n in names if "云滇业务机会日报" in n][0]).read_text(encoding="utf-8")
+    assert any("目标地区税务局培训项目" in n for n in names)  # 明细卡
+    assert any("TenderRadar 业务机会日报" in n for n in names)                    # 汇总日报卡
+    assert "目标地区税务局培训项目" in (section / [n for n in names if "TenderRadar 业务机会日报" in n][0]).read_text(encoding="utf-8")

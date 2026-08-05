@@ -1,5 +1,5 @@
 {# src/yundian/templates/report_text.md.j2 #}
-📋 云滇业务机会日报（{{ report.date }}）
+📋 TenderRadar 业务机会日报（{{ report.date }}）
 关键词：{{ report.keywords | join('、') }}
 共 {{ report.total }} 条新机会
 {% for item in report.items %}
@@ -10,4 +10,4 @@
    {% endif %}{{ item.url }}
 {% endfor %}
 
-— 由云滇业务机会跟踪系统自动生成
+— 由 TenderRadar（标讯雷达）业务机会跟踪系统自动生成

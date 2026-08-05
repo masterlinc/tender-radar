@@ -1,4 +1,4 @@
-"""云滇业务机会跟进看板 —— Flask 后端（登录权限 + 多人协作入口）。
+"""TenderRadar（标讯雷达）业务机会跟进看板 —— Flask 后端（登录权限 + 多人协作入口）。
 
 启动：
     cd webapp && ../.venv/bin/python app.py
@@ -36,7 +36,7 @@ def _load_obsidian_config():
         from yundian.config import load_config
 
         cfg = load_config(BASE.parent / "config.yaml")
-        return cfg["obsidian"]["vault_path"], cfg["obsidian"].get("section", "03-业务与项目/云滇运营管理专区")
+        return cfg["obsidian"]["vault_path"], cfg["obsidian"].get("section", "03-业务与项目/运营管理专区")
     except Exception:
         return "", ""
 
@@ -1009,7 +1009,7 @@ app.register_blueprint(admin_bp)
 if __name__ == "__main__":
     init_db()
     print("=" * 60)
-    print("云滇业务机会跟进看板（登录权限版）")
+    print("TenderRadar 业务机会跟进看板（登录权限版）")
     print("本机访问:  http://127.0.0.1:8000")
     print("局域网访问: http://<本机IP>:8000")
     print("默认账号:  admin / admin123（请登录后在管理页修改）")

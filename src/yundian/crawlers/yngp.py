@@ -1,4 +1,4 @@
-"""云南省政府采购网采集器。站点结构易变，默认 disabled；选择器上线时校准。"""
+"""省级政府采购网采集器（yngp）。站点结构易变，默认 disabled；选择器上线时校准。"""
 from __future__ import annotations
 
 from bs4 import BeautifulSoup
@@ -34,5 +34,5 @@ class YngpCrawler(BaseCrawler):
     source_name = "yngp"
 
     def fetch(self) -> list[TenderItem]:
-        # TODO(上线日): 校准云南省政府采购网真实搜索接口后实现
+        # TODO(上线日): 校准省级政府采购网真实搜索接口后实现
         return []

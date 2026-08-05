@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 云滇业务机会跟进看板 —— 腾讯云 Ubuntu 服务器一键部署脚本
+# TenderRadar 业务机会跟进看板 —— 腾讯云 Ubuntu 服务器一键部署脚本
 # 适用：腾讯云轻量应用服务器 / CVM（Ubuntu 20.04/22.04）
 # 用法：将整个项目上传到服务器后，在项目根目录执行：
 #   sudo bash deploy/tencent/install.sh

@@ -8,7 +8,7 @@ from yundian.models import FollowUp
 
 FOLLOWUP_TEMPLATE = """\
 ---
-tags: [招标跟进, 云滇业务]
+tags: [招标跟进, TenderRadar]
 source: {{ followup.source }}
 report_date: {{ followup.report_date }}
 url: {{ followup.url }}
@@ -35,7 +35,7 @@ created: {{ followup.created_at.isoformat() }}
 class ObsidianWriter:
     """把 FollowUp 写成 Obsidian 笔记卡片。"""
 
-    def __init__(self, vault_path: str | Path, section: str = "03-业务与项目/云滇运营管理专区"):
+    def __init__(self, vault_path: str | Path, section: str = "03-业务与项目/运营管理专区"):
         self.root = Path(vault_path) / section
 
     def write_followup(self, followup: FollowUp) -> Path:
@@ -56,11 +56,11 @@ class ObsidianWriter:
         today = report.date
         lines = [
             "---",
-            "tags: [云滇业务, 业务机会, 自动跟踪]",
+            "tags: [TenderRadar, 业务机会, 自动跟踪]",
             f"date: {today}",
             "---",
             "",
-            f"# 云滇业务机会日报（{today}）",
+            f"# TenderRadar 业务机会日报（{today}）",
             f"- 关键词：{'、'.join(report.keywords)}",
             f"- 新机会：{report.total} 条",
             "",
@@ -70,7 +70,7 @@ class ObsidianWriter:
             pd = item.publish_date.strftime("%Y-%m-%d") if item.publish_date else "未知"
             lines.append(f"{i}. {item.title}")
             lines.append(f"   - 来源：{item.source} ｜ 发布：{pd} ｜ 链接：[ccgp]({item.url})")
-        path = self.root / f"{today}-云滇业务机会日报.md"
+        path = self.root / f"{today}-TenderRadar 业务机会日报.md"
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
 

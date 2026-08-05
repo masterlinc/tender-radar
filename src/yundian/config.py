@@ -7,7 +7,7 @@ from typing import Any
 import yaml
 
 DEFAULTS: dict[str, Any] = {
-    "keywords": ["云南"],
+    "keywords": ["税务局"],
     "keyword_mode": "any",  # any: 命中任一关键词即保留; all: 全部命中
     "crawlers": {
         "ccgp": {"enabled": True, "pages": 2},
@@ -17,7 +17,7 @@ DEFAULTS: dict[str, Any] = {
     "delivery": {"type": "console", "group": ""},
     "wecom": {"webhook_url": ""},
     "wcferry": {"host": "127.0.0.1", "port": 10086},
-    "obsidian": {"vault_path": "", "section": "03-业务与项目/云滇运营管理专区", "auto_write": True},
+    "obsidian": {"vault_path": "", "section": "03-业务与项目/运营管理专区", "auto_write": True},
     "feedback": {"followup_patterns": ["跟进", "关注", "值得", "不错", "联系", "报名", "去看看"], "llm_enhance": False},
     "schedule": {"time": "08:30"},
 }

@@ -60,7 +60,7 @@ def _persist_to_obsidian(config: dict[str, Any], report: DailyReport, fresh: lis
         from yundian.models import FollowUp
         from yundian.storage.obsidian import ObsidianWriter
 
-        writer = ObsidianWriter(obs["vault_path"], section=obs.get("section", "03-业务与项目/云滇运营管理专区"))
+        writer = ObsidianWriter(obs["vault_path"], section=obs.get("section", "03-业务与项目/运营管理专区"))
         for item in fresh:
             fu = FollowUp(
                 project_title=item.title[:60],

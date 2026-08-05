@@ -20,15 +20,15 @@ def _followup() -> FollowUp:
 
 
 def test_write_followup_creates_card(tmp_path: Path):
-    writer = ObsidianWriter(tmp_path, section="云滇业务项目跟进专区")
+    writer = ObsidianWriter(tmp_path, section="运营管理专区")
     path = writer.write_followup(_followup())
     assert path.exists()
-    assert "云滇业务项目跟进专区" in str(path)
+    assert "运营管理专区" in str(path)
     assert path.name.startswith("2026-08-04-")
     content = path.read_text(encoding="utf-8")
     assert "云南省某县水利工程招标公告" in content
     assert "张三" in content and "值得跟进" in content
-    assert "tags: [招标跟进, 云滇业务]" in content
+    assert "tags: [招标跟进, TenderRadar]" in content
 
 
 def test_write_followup_twice_same_path(tmp_path: Path):

@@ -9,6 +9,8 @@ config.yaml
 # 看板数据库（含任务/账号/反馈，勿提交）
 webapp/data/*.db
 webapp/data/public_url.txt
+# 本地种子数据（地区业务示例，公开库不含；本地启动时若存在会自动导入）
+webapp/data/tasks_seed.json
 
 # 内部交接/上下文（不入公开库）
 .context/

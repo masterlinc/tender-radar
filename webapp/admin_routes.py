@@ -1,4 +1,4 @@
-"""云滇业务机会跟踪系统 —— 管理后台 API + 周会报表摘要/导出（v0.1.1 新增）。
+"""TenderRadar（标讯雷达）业务机会跟踪系统 —— 管理后台 API + 周会报表摘要/导出（v0.1.1 新增）。
 
 由 webapp/app.py 在模块末尾以最小方式注册：
 
@@ -35,7 +35,7 @@ _CRAWLER_KEYS = ("ccgp", "cebpub", "yngp")
 _CRAWLER_HINTS = {
     "ccgp": "中国政府采购网，需可访问外网",
     "cebpub": "被阿里云 WAF 拦截（无效请求），需住宅 IP/浏览器环境联调校准后可开启",
-    "yngp": "云南省政府采购网，部分时段不稳定",
+    "yngp": "省级政府采购网，部分时段不稳定",
 }
 _DEFAULT_STATUSES = ["pending", "evaluating", "registered", "bid", "won", "abandoned"]
 _DEPTS = ["信息化事业部", "培训事业部", "教育研究院", "国际交流", "品牌文化", "招生就业与产教融合"]
@@ -485,7 +485,7 @@ def _build_summary_md(data: dict) -> str:
     """摘要：KPI + 事业部矩阵 + 临期项目。"""
     k = data["kpi"]
     L = [
-        "# 云滇业务机会周会报表 · 摘要",
+        "# TenderRadar 业务机会周会报表 · 摘要",
         "",
         f"- 生成时间：{data['generated']}",
         f"- 统计范围：{_filter_label(data['filter'])}",
@@ -541,7 +541,7 @@ def _build_full_md(data: dict) -> str:
         L.append("- 当前筛选范围内无市场情报记录")
     L.append("")
     L.append("---")
-    L.append("由云滇业务机会跟踪系统生成（v0.1.1）")
+    L.append("由 TenderRadar（标讯雷达）业务机会跟踪系统生成（v0.1.1）")
     return "\n".join(L)
 
 

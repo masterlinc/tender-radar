@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 云滇业务机会看板 —— Cloudflare Tunnel 公网隧道
+# TenderRadar 业务机会看板 —— Cloudflare Tunnel 公网隧道
 # 免费、无需账号。重启后会生成新的随机域名（需重新分享链接）。
 # 用法：bash deploy/tencent/tunnel.sh
 set -e
