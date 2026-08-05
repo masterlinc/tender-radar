@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · 云滇业务机会跟进看板</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(135deg,#0B1F33 0%,#004A8A 55%,#0060B0 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;color:#1f2937}
+.box{background:#fff;border-radius:14px;padding:36px 32px;width:340px;box-shadow:0 20px 50px rgba(0,0,0,.35);border-top:4px solid #FF9900}
+h1{font-size:18px;margin-bottom:6px;color:#0B1F33;display:flex;align-items:center;gap:8px}
+h1::before{content:'';width:12px;height:20px;background:linear-gradient(180deg,#FF9900,#0060B0);border-radius:4px;display:inline-block}
+.sub{font-size:12px;color:#6b7280;margin-bottom:22px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px;color:#374151}
+input{width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px}
+input:focus{outline:none;border-color:#0060B0;box-shadow:0 0 0 3px rgba(0,96,176,.15)}
+.btn{width:100%;margin-top:22px;padding:11px;background:#FF9900;color:#0B1F33;border:none;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer}
+.btn:hover{background:#FFB020}
+.err{color:#dc2626;font-size:13px;margin-top:12px;min-height:18px}
+.hint{font-size:12px;color:#9ca3af;margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>📋 云滇业务机会跟进看板</h1>
+  <div class="sub" style="color:#0060B0;font-weight:600">构建教育科技新生态 · 请登录后查看任务与反馈</div>
+  <form id="form">
+    <label>用户名</label>
+    <input id="username" autocomplete="username" required>
+    <label>密码</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">登 录</button>
+    <div class="err" id="err"></div>
+  </form>
+  <div class="hint">云滇 · 业务机会跟进系统 ｜ 账号请联系管理员开通</div>
+</div>
+<script>
+document.getElementById("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("err");
+  err.textContent = "";
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({username: document.getElementById("username").value.trim(), password: document.getElementById("password").value})
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.error || "登录失败"; return; }
+    location.href = "/";
+  } catch(e2) { err.textContent = "网络错误，请重试"; }
+};
+</script>
+</body>
+</html>

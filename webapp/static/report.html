@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>业务机会周会报表 · 云滇</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;--blue:#2563eb}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);}
+header{background:linear-gradient(100deg,#0B1F33 0%,#004A8A 60%,#0060B0 100%);border-top:3px solid #FF9900;color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:17px;display:flex;align-items:center;gap:10px}
+header h1::before{content:'';width:12px;height:20px;background:linear-gradient(180deg,#FF9900,#0060B0);border-radius:4px;display:inline-block}
+header .right{display:flex;gap:12px;align-items:center;font-size:13px}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 24px 60px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .k{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .v{font-size:24px;font-weight:700;margin-top:4px}
+.kpi.hl .v{color:var(--blue)}
+.kpi.warn .v{color:#dc2626}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+.card h2{font-size:15px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:center;padding:9px 8px;border:1px solid #f0f1f3}
+th{background:#E8F2FA;color:#33586F;font-weight:600}
+td.left,th.left{text-align:left}
+.cell{display:inline-block;min-width:26px;padding:3px 8px;border-radius:6px;font-weight:600}
+.c-pending{background:#fef3c7;color:#92400e}.c-evaluating{background:#dbeafe;color:#1e40af}
+.c-registered{background:#ede9fe;color:#5b21b6}.c-bid{background:#fce7f3;color:#9d174d}
+.c-won{background:#d1fae5;color:#065f46}.c-abandoned{background:#f3f4f6;color:#6b7280}
+.tot{font-weight:700;background:#E8F2FA;color:#004A8A}
+.warn-cell{background:#fee2e2;color:#991b1b;font-weight:700}
+.dist{display:flex;flex-direction:column;gap:8px}
+.dbar{display:flex;align-items:center;gap:10px;font-size:12px}
+.dbar .lab{width:70px;color:var(--muted)}
+.dbar .track{flex:1;background:#f3f4f6;border-radius:6px;height:18px;overflow:hidden}
+.dbar .fill{height:100%;border-radius:6px}
+.dbar .num{width:40px;text-align:right;font-weight:600}
+.soon{display:flex;flex-direction:column;gap:8px}
+.sitem{display:flex;align-items:center;gap:10px;font-size:13px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap}
+.sitem a{color:var(--text);text-decoration:none;flex:1;min-width:200px}
+.sitem a:hover{color:var(--blue)}
+.sitem .d{font-weight:700;white-space:nowrap}
+.sitem .d.red{color:#dc2626}
+.sitem .badge{font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+.empty{color:var(--muted);text-align:center;padding:24px;font-size:13px}
+.actions{display:flex;gap:10px;margin-bottom:16px}
+.btn{padding:8px 18px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
+.btn-dark{background:#111827;color:#fff}
+.btn-blue{background:var(--blue);color:#fff}
+.navlink{color:#93c5fd;text-decoration:none}
+.meta{font-size:12px;color:var(--muted);margin-bottom:16px}
+.cfg{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.cfg label{font-size:12px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.cfg select,.cfg input{padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px}
+.chk{display:flex;gap:14px;flex-wrap:wrap}
+.chk label{flex-direction:row;align-items:center;font-weight:500;color:var(--text)}
+.ref-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.ref-table th,.ref-table td{padding:7px 8px;border:1px solid #f0f1f3;text-align:left}
+.ref-table th{background:#E8F2FA;color:#33586F;font-weight:600}
+.ref-table a{color:var(--text);text-decoration:none}
+.ref-table a:hover{color:var(--blue)}
+/* ---- 摘要区：三视图（👔 汇报话术 / 📊 数据卡片 / 📝 Markdown 原文） ---- */
+#summaryCard{--yb-blue:#0060B0;--yb-blue-deep:#004A8A;--yb-orange:#FF9900;--yb-orange-soft:#FFF4E5;--yb-blue-soft:#E8F2FA}
+.sm-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.sm-tab{padding:7px 14px;border:1px solid #d8dee6;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#55606d;cursor:pointer;transition:all .15s;font-family:inherit}
+.sm-tab:hover{border-color:#0060B0;color:#0060B0}
+.sm-tab.active{background:#0060B0;border-color:#0060B0;color:#fff;box-shadow:0 2px 8px rgba(0,96,176,.25)}
+.sm-panel{display:none}
+.sm-panel.active{display:block;animation:smFade .2s ease}
+@keyframes smFade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+.sm-text{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.8;white-space:pre-wrap;word-break:break-word;color:#1f2937;max-height:360px;overflow:auto}
+/* 话术视图：演讲稿风格 */
+.sm-talk{background:linear-gradient(160deg,#F4F9FF 0%,#fff 60%);border:1px solid #DCE8F5;border-left:4px solid #0060B0;border-radius:10px;padding:16px 18px;font-size:14px;line-height:1.95;color:#1f2937;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto}
+/* 数据卡片视图：品牌 KPI 大卡 + 矩阵迷你表 + 临期高亮 */
+.yb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:14px}
+.yb-kpi{position:relative;background:linear-gradient(160deg,#fff,#F4F9FF);border:1px solid #DCE8F5;border-radius:12px;padding:12px 10px 10px;text-align:center;overflow:hidden}
+.yb-kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--yb-blue)}
+.yb-kpi.warn::before{background:var(--yb-orange)}
+.yb-kpi .k{font-size:11px;color:#6b7280;font-weight:600}
+.yb-kpi .v{font-size:22px;font-weight:800;color:#004A8A;margin-top:4px}
+.yb-kpi.warn .v{color:#c2410c}
+.yb-kpi .sub{font-size:11px;color:#9ca3af;margin-top:2px}
+.yb-mini-wrap{overflow-x:auto;border:1px solid #DCE8F5;border-radius:10px;margin-bottom:14px}
+.yb-mini{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}
+.yb-mini th,.yb-mini td{padding:7px 8px;border:1px solid #eef2f6;text-align:center}
+.yb-mini th{background:var(--yb-blue-soft);color:#33586F;font-weight:700}
+.yb-mini td.l,.yb-mini th.l{text-align:left}
+.yb-mini .tot{font-weight:800;color:#004A8A;background:#F4F9FF}
+.yb-mini .warn-n{display:inline-block;min-width:22px;padding:2px 8px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:800}
+.yb-soon-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#7c2d12;margin-bottom:8px}
+.yb-soon{display:flex;flex-direction:column;gap:8px}
+.yb-soon .it{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:9px 12px;border:1px solid #fde3d3;background:#FFF9F0;border-radius:10px;flex-wrap:wrap}
+.yb-soon .it .d{font-weight:800;color:#c2410c;white-space:nowrap;background:#FFE9D6;border-radius:999px;padding:2px 10px}
+.yb-soon .it .d.urgent{background:#dc2626;color:#fff}
+.yb-soon .it a{color:#1f2937;text-decoration:none;flex:1;min-width:180px}
+.yb-soon .it a:hover{color:var(--yb-blue)}
+.yb-soon .it .tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#E8F2FA;color:#33586F;white-space:nowrap}
+.yb-empty{color:#9ca3af;text-align:center;padding:18px;font-size:13px}
+.sm-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+.sm-actions .btn-yb{background:var(--yb-blue);color:#fff}
+.sm-actions .btn-yb:hover{background:var(--yb-blue-deep)}
+.sm-actions .btn-line{border:1px solid #d1d5db;background:#fff;color:#374151}
+.sm-actions .btn-line:hover{border-color:#0060B0;color:#0060B0}
+/* toast 轻提示 */
+#toast{position:fixed;left:50%;bottom:56px;transform:translateX(-50%) translateY(20px);background:rgba(17,24,39,.92);color:#fff;font-size:13px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:all .25s;z-index:999;max-width:86vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media print{
+  body{background:#fff}
+  header,.actions{display:none}
+  .wrap{max-width:100%;padding:0}
+  .card{break-inside:avoid;box-shadow:none;border:1px solid #ddd}
+  .kpi .v{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 业务机会周会报表</h1>
+  <div class="right">
+    <span id="gen"></span>
+    <a class="navlink" href="/">← 返回看板</a>
+    <button class="btn" style="background:#2563eb;color:#fff" onclick="window.print()">🖨️ 打印 / 导出 PDF</button>
+  </div>
+</header>
+<div class="wrap">
+  <div class="meta">本报表用于每周业务机会例会 Review：可配置报表性质（投标进度/市场情报）、周期（全部/本周/本月/自定义）与显示字段，偏好自动保存。</div>
+  <div class="card" id="configCard">
+    <h2>报表配置</h2>
+    <div class="cfg">
+      <label>报表性质
+        <select id="cfg_nature">
+          <option value="bid">投标进度</option>
+          <option value="ref">市场情报 / 结果参考</option>
+          <option value="all">全部</option>
+        </select>
+      </label>
+      <label>统计周期
+        <select id="cfg_period">
+          <option value="all">全部时间</option>
+          <option value="week">本周（近 7 天）</option>
+          <option value="month">本月</option>
+          <option value="custom">自定义</option>
+        </select>
+      </label>
+      <label>开始日期<input type="date" id="cfg_start"></label>
+      <label>结束日期<input type="date" id="cfg_end"></label>
+      <label>显示字段</label>
+      <div class="chk">
+        <label><input type="checkbox" id="f_budget" checked> 预算/金额</label>
+        <label><input type="checkbox" id="f_deadline" checked> 截止时间</label>
+        <label><input type="checkbox" id="f_qual" checked> 资格要求</label>
+        <label><input type="checkbox" id="f_buyer" checked> 采购单位</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="summaryCard" style="border-left:3px solid #FF9900">
+    <h2>📋 一键摘要 <span style="font-weight:400;font-size:12px;color:var(--muted)">（汇报话术 / 数据卡片 / Markdown 原文，三视图均可复制导出）</span></h2>
+    <div class="sm-tabs" id="sm_tabs">
+      <button class="sm-tab active" data-view="talk">👔 汇报话术</button>
+      <button class="sm-tab" data-view="cards">📊 数据卡片</button>
+      <button class="sm-tab" data-view="md">📝 Markdown 原文</button>
+    </div>
+    <div class="sm-panel active" id="panel_talk"><div class="sm-talk" id="sm_talk"></div></div>
+    <div class="sm-panel" id="panel_cards"><div id="sm_cards"></div></div>
+    <div class="sm-panel" id="panel_md"><div class="sm-text" id="sm_text"></div></div>
+    <div class="sm-actions">
+      <button class="btn btn-yb" id="sm_copy">📋 复制摘要</button>
+      <button class="btn btn-line" id="sm_export">⬇️ 导出 .md</button>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2>一、事业部 × 项目状态矩阵（可投标任务）</h2>
+    <table id="matrix"></table>
+  </div>
+
+  <div class="card">
+    <h2>二、整体状态分布</h2>
+    <div class="dist" id="dist"></div>
+  </div>
+
+  <div class="card">
+    <h2>三、⏰ 7 天内截止（临期项目，请优先处理）</h2>
+    <div id="soon"></div>
+  </div>
+
+  <div class="card">
+    <h2>四、市场情报 / 结果参考清单</h2>
+    <div id="reflist"></div>
+  </div>
+
+  <div class="card" style="border-left:3px solid #059669">
+    <h2>五、📊 按人统计 <span style="font-weight:400;font-size:12px;color:var(--muted)">（以项目负责人视角汇总整体情况）</span></h2>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+      <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer"><input type="radio" name="bp_dim" value="owners" checked> 主负责人</label>
+      <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer"><input type="radio" name="bp_dim" value="leaders"> 分管领导</label>
+      <span id="bp_hint" style="font-size:12px;color:var(--muted)"></span>
+    </div>
+    <div id="byperson"></div>
+  </div>
+</div>
+<script>
+const STATUS = {pending:"待跟进",evaluating:"评估中",registered:"已报名",bid:"已投标",won:"已中标",abandoned:"已放弃"};
+let cfg = Object.assign({nature:"bid",period:"all",start:"",end:"",f_budget:true,f_deadline:true,f_qual:true,f_buyer:true},
+  JSON.parse(localStorage.getItem("report_cfg")||"{}"));
+// /api/report 的部分清单缺少 qual/buyer/deadline，前端额外拉取 /api/tasks 补充（仅用于“显示字段”渲染）
+let taskMap = {};
+let byPersonData = {owners:[], leaders:[]};
+let byPersonDim = "owners";
+
+function saveCfg(){ localStorage.setItem("report_cfg", JSON.stringify(cfg)); }
+function applyCfgControls(){
+  document.getElementById("cfg_nature").value = cfg.nature;
+  document.getElementById("cfg_period").value = cfg.period;
+  document.getElementById("cfg_start").value = cfg.start;
+  document.getElementById("cfg_end").value = cfg.end;
+  document.getElementById("f_budget").checked = cfg.f_budget;
+  document.getElementById("f_deadline").checked = cfg.f_deadline;
+  document.getElementById("f_qual").checked = cfg.f_qual;
+  document.getElementById("f_buyer").checked = cfg.f_buyer;
+}
+function bindCfg(){
+  const keyMap = {cfg_nature:"nature", cfg_period:"period", cfg_start:"start", cfg_end:"end"};
+  ["cfg_nature","cfg_period","cfg_start","cfg_end","f_budget","f_deadline","f_qual","f_buyer"].forEach(id=>{
+    const el = document.getElementById(id);
+    el.onchange = ()=>{
+      const key = keyMap[id] || id;
+      cfg[key] = id.startsWith("f_") ? el.checked : el.value;
+      if(id==="cfg_period" && el.value!=="custom"){ cfg.start=""; cfg.end=""; applyCfgControls(); }
+      saveCfg(); load();
+    };
+  });
+}
+async function loadExtra(){
+  taskMap = {};
+  try{
+    const res = await fetch("/api/tasks");
+    if(res.ok){ const d = await res.json(); (d.tasks||[]).forEach(t=>taskMap[t.id]=t); }
+  }catch(e){ /* 拉取失败则“显示字段”回退为已有字段 */ }
+}
+async function load(){
+  const q = new URLSearchParams({nature: cfg.nature, period: cfg.period, start: cfg.start, end: cfg.end});
+  const res = await fetch("/api/report?"+q);
+  if(res.status===401){ location.href="/login"; return; }
+  if(!res.ok) return;
+  const d = await res.json();
+  document.getElementById("gen").textContent = "生成时间：" + d.generated;
+  await loadExtra();
+  renderKpi(d.kpi);
+  renderMatrix(d.matrix);
+  renderDist(d.status_dist);
+  renderSoon(d.deadline_soon);
+  renderRef(d.ref_list);
+  renderSummary(d);
+  await loadByPerson();
+}
+function fmt(v){ return v ? (Math.round(v*100)/100).toLocaleString("zh-CN")+" 万" : "0 万"; }
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function renderKpi(k){
+  const bidMode = cfg.nature!=="ref";
+  const items = [
+    {k: bidMode?"可投标项目":"市场情报", v: bidMode?k.bid_count:k.ref_count, hl:true},
+    {k: bidMode?"预算合计":"情报金额合计", v: fmt(bidMode?k.budget_total:k.ref_amount), hl:true},
+  ];
+  if(bidMode){
+    items.push({k:"待跟进",v:k.pending},{k:"评估中",v:k.evaluating},{k:"已报名",v:k.registered},
+      {k:"已投标",v:k.bid},{k:"已中标",v:k.won},{k:"7 天内截止",v:k.deadline_7d,warn:k.deadline_7d>0});
+  }
+  items.push({k:"周期内机会",v:k.total},{k:"手动添加",v:k.manual_count},{k:"本周新增",v:k.new_week});
+  document.getElementById("kpis").innerHTML = items.map(i=>`<div class="kpi ${i.hl?"hl":""} ${i.warn?"warn":""}"><div class="k">${i.k}</div><div class="v">${i.v}</div></div>`).join("");
+}
+function renderMatrix(m){
+  const el = document.getElementById("matrix");
+  if(cfg.nature==="ref"){ el.innerHTML = `<tr><td colspan="12" class="empty">市场情报视图不展示状态矩阵，请查看下方情报清单</td></tr>`; return; }
+  const head = `<tr><th class="left">事业部</th><th>待跟进</th><th>评估中</th><th>已报名</th><th>已投标</th><th>已中标</th><th>已放弃</th><th>合计</th>${cfg.f_budget?`<th>预算合计</th>`:""}${cfg.f_deadline?`<th>7天内截止</th>`:""}${cfg.f_buyer?`<th>采购单位</th>`:""}${cfg.f_qual?`<th>资格要求</th>`:""}</tr>`;
+  const body = m.map(r=>{
+    const ag = deptAgg(r.dept);
+    return `<tr>
+    <td class="left"><b>${r.dept}</b></td>
+    <td>${cell(r.pending,"pending")}</td><td>${cell(r.evaluating,"evaluating")}</td>
+    <td>${cell(r.registered,"registered")}</td><td>${cell(r.bid,"bid")}</td>
+    <td>${cell(r.won,"won")}</td><td>${cell(r.abandoned,"abandoned")}</td>
+    <td class="tot">${r.count}</td>
+    ${cfg.f_budget?`<td class="tot">${fmt(r.budget)}</td>`:""}
+    ${cfg.f_deadline?`<td>${r.deadline_7d?`<span class="cell warn-cell">${r.deadline_7d}</span>`:"0"}</td>`:""}
+    ${cfg.f_buyer?`<td class="tot">${ag.buyers} 家</td>`:""}
+    ${cfg.f_qual?`<td class="tot">${ag.qual} 个</td>`:""}
+  </tr>`;
+  }).join("");
+  el.innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+}
+function cell(n,s){ return n?`<span class="cell c-${s}">${n}</span>`:"0"; }
+// ---- 显示字段辅助：/api/report 部分清单缺 qual/buyer，从 taskMap 补充（仅用于“显示字段”渲染） ----
+function taskQual(id){ const t=taskMap[id]; return (t&&t.qual)?String(t.qual):""; }
+function taskBuyer(id){ const t=taskMap[id]; return (t&&t.buyer)?String(t.buyer):""; }
+function qualShort(t){ const s=String(t||""); return s.length>24?s.slice(0,24)+"…":s; }
+function deptAgg(dept){
+  let buyers=new Set(), qual=0;
+  for(const id in taskMap){
+    const t=taskMap[id];
+    if(!t||t.dept!==dept||!t.biddable) continue;
+    if(t.buyer&&String(t.buyer).trim()) buyers.add(String(t.buyer).trim());
+    if(t.qual&&String(t.qual).trim()) qual++;
+  }
+  return {buyers:buyers.size, qual};
+}
+function renderDist(dist){
+  const el = document.getElementById("dist");
+  if(cfg.nature==="ref"){ el.innerHTML = `<div class="empty">市场情报视图不展示投标状态分布</div>`; return; }
+  const colors = {pending:"#f59e0b",evaluating:"#3b82f6",registered:"#8b5cf6",bid:"#ec4899",won:"#10b981",abandoned:"#9ca3af"};
+  const total = Object.values(dist).reduce((a,b)=>a+b,0) || 1;
+  el.innerHTML = Object.entries(dist).map(([s,n])=>`
+    <div class="dbar"><span class="lab">${STATUS[s]}</span>
+      <div class="track"><div class="fill" style="width:${(n/total*100).toFixed(1)}%;background:${colors[s]}"></div></div>
+      <span class="num">${n}</span></div>`).join("");
+}
+function renderSoon(list){
+  const el = document.getElementById("soon");
+  if(cfg.nature==="ref"){ el.innerHTML = `<div class="empty">市场情报视图不展示投标临期提醒</div>`; return; }
+  if(!list.length){ el.innerHTML = `<div class="empty">🎉 暂无 7 天内截止的项目</div>`; return; }
+  el.innerHTML = list.map(i=>{
+    const dlTag = i.days_left===0 ? "今天截止" : `${i.days_left} 天后截止`;
+    const qualTxt = taskQual(i.id);
+    const buyerTxt = taskBuyer(i.id);
+    return `<div class="sitem">
+      ${cfg.f_deadline?`<span class="d ${i.days_left<=2?"red":""}">⏰ ${dlTag}</span>`:""}
+      <a href="/?task=${encodeURIComponent(i.id)}" target="_blank">${esc(i.title)}</a>
+      <span class="badge">${i.dept}</span>
+      <span class="badge">${STATUS[i.status]||i.status}</span>
+      ${cfg.f_deadline?`<span class="badge">⏰ ${esc(i.deadline)}</span>`:""}
+      ${cfg.f_budget?`<span class="badge">💰 ${fmt(i.budget_val)}</span>`:""}
+      ${cfg.f_qual&&qualTxt?`<span class="badge" title="资格要求">📋 ${esc(qualShort(qualTxt))}</span>`:""}
+      ${cfg.f_buyer&&buyerTxt?`<span class="badge" title="采购单位">🏢 ${esc(buyerTxt)}</span>`:""}
+    </div>`;
+  }).join("");
+}
+function renderRef(list){
+  const el = document.getElementById("reflist");
+  if(cfg.nature==="bid"){ el.innerHTML = `<div class="empty">投标进度视图不展示市场情报清单（切换报表性质查看）</div>`; return; }
+  if(!list.length){ el.innerHTML = `<div class="empty">暂无市场情报项目</div>`; return; }
+  const headCols = [`<th>项目</th>`];
+  if(cfg.f_budget) headCols.push(`<th>金额</th>`);
+  if(cfg.f_buyer) headCols.push(`<th>采购单位</th>`);
+  if(cfg.f_deadline) headCols.push(`<th>截止时间</th>`);
+  headCols.push(`<th>事业部</th><th>性质</th>`);
+  if(cfg.f_qual) headCols.push(`<th>资格要求 / 备注</th>`);
+  headCols.push(`<th>中标方</th>`);
+  const body = list.map(r=>{
+    const t = taskMap[r.id]||{};
+    const cols = [`<td><a href="/?task=${encodeURIComponent(r.id)}" target="_blank">${esc(r.title)}</a></td>`];
+    if(cfg.f_budget) cols.push(`<td>${fmt(r.budget_val)}</td>`);
+    if(cfg.f_buyer) cols.push(`<td>${esc(t.buyer||"—")}</td>`);
+    if(cfg.f_deadline) cols.push(`<td>${esc(t.deadline||"—")}</td>`);
+    cols.push(`<td>${r.dept}</td><td>${r.nature}</td>`);
+    if(cfg.f_qual) cols.push(`<td>${esc(t.qual||r.remark||"—")}</td>`);
+    cols.push(`<td>${esc(r.supplier||"—")}</td>`);
+    return `<tr>${cols.join("")}</tr>`;
+  }).join("");
+  el.innerHTML = `<table class="ref-table"><thead><tr>${headCols.join("")}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+// ---- 按人统计（主负责人 / 分管领导） ----
+async function loadByPerson(){
+  const el = document.getElementById("byperson");
+  try{
+    const res = await fetch("/api/report/by-person");
+    if(res.status===401){ location.href="/login"; return; }
+    if(!res.ok){ byPersonData = {owners:[], leaders:[]}; renderByPerson(); return; }
+    const d = await res.json();
+    byPersonData = d || {owners:[], leaders:[]};
+    renderByPerson();
+  }catch(e){ byPersonData = {owners:[], leaders:[]}; renderByPerson(); }
+}
+function renderByPerson(){
+  const el = document.getElementById("byperson");
+  const rows = byPersonData[byPersonDim] || [];
+  document.getElementById("bp_hint").textContent = `${byPersonDim==="owners"?"主负责人":"分管领导"}维度：共 ${rows.length} 人`;
+  if(!rows.length){
+    el.innerHTML = `<div class="empty">暂无按人统计数据（可先在看板中为项目指派负责人后查看）</div>`;
+    return;
+  }
+  const head = `<tr><th class="left">人员</th><th>项目数</th><th>预算合计</th><th>待跟进</th><th>评估中</th><th>已报名</th><th>已投标</th><th>已中标</th><th>已放弃</th><th>7天内截止</th></tr>`;
+  const body = rows.map(r=>{
+    const st = r.by_status||{};
+    return `<tr>
+      <td class="left"><b>${esc(r.name)}</b>${r.dept?`<span style="color:var(--muted);font-size:12px">（${esc(r.dept)}）</span>`:""}</td>
+      <td class="tot">${r.count||0}</td>
+      <td class="tot">${fmt(r.budget)}</td>
+      <td>${cell(st.pending,"pending")}</td>
+      <td>${cell(st.evaluating,"evaluating")}</td>
+      <td>${cell(st.registered,"registered")}</td>
+      <td>${cell(st.bid,"bid")}</td>
+      <td>${cell(st.won,"won")}</td>
+      <td>${cell(st.abandoned,"abandoned")}</td>
+      <td>${r.deadline_7d?`<span class="cell warn-cell">${r.deadline_7d}</span>`:"0"}</td>
+    </tr>`;
+  }).join("");
+  el.innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+document.querySelectorAll('input[name="bp_dim"]').forEach(r=> r.onchange = ()=>{ byPersonDim = r.value; renderByPerson(); });
+
+// ---- 一键摘要：三视图（👔 汇报话术 / 📊 数据卡片 / 📝 Markdown 原文） ----
+let summaryData = null;
+let summaryView = "talk";
+function periodLabel(){
+  if(cfg.period==="week") return "本周（近 7 天）";
+  if(cfg.period==="month") return "本月";
+  if(cfg.period==="custom") return cfg.start||cfg.end ? `自定义（${cfg.start||"…"} ~ ${cfg.end||"…"}）` : "自定义";
+  return "全部时间";
+}
+function natureLabel(){ return cfg.nature==="bid"?"投标进度":cfg.nature==="ref"?"市场情报 / 结果参考":"全部"; }
+
+// —— 视图一：👔 汇报话术（周会口语汇报稿，可直接朗读 / 粘贴群聊 / 写入 PPT 备注） ——
+function buildTalk(d){
+  const k = d.kpi;
+  const bidMode = cfg.nature!=="ref";
+  const L = [];
+  L.push("【云滇业务周会 · 汇报摘要】");
+  L.push(`（${d.generated}，报表性质：${natureLabel()}，统计周期：${periodLabel()}）`);
+  L.push("");
+  L.push("各位领导、各位同事，本周业务机会整体情况汇报如下：");
+  if(bidMode){
+    L.push("");
+    L.push(`一、总量概览：目前共有 ${k.bid_count} 个可投标机会在跟踪${cfg.f_budget?`，预算合计 ${fmt(k.budget_total)}`:""}。`);
+    L.push(`其中：待跟进 ${k.pending} 个、评估中 ${k.evaluating} 个、已报名 ${k.registered} 个、已投标 ${k.bid} 个、已中标 ${k.won} 个、已放弃 ${k.abandoned} 个。`);
+    const top = topDepts(d);
+    if(top){
+      L.push("");
+      L.push(`二、事业部进展：推进最快的是${top.dept}，共 ${top.count} 个机会${cfg.f_budget?`、预算合计 ${fmt(top.budget)}`:""}，其中已投标 ${top.bid} 个、已中标 ${top.won} 个；${secondDeptText(d, top.dept)}`);
+    } else {
+      L.push("");
+      L.push("二、事业部进展：本期暂无已推进至投标阶段的机会，请各事业部尽快锁定目标项目。");
+    }
+    if(d.deadline_soon.length){
+      L.push("");
+      L.push(`三、重点提醒：⚠️ 有 ${d.deadline_soon.length} 个项目${cfg.f_deadline?`将在 7 天内截止${urgentText(d)}`:"需重点跟进"}，请相关负责同事优先处理：`);
+      d.deadline_soon.slice(0,6).forEach((i,idx)=>{
+        const qualTxt = taskQual(i.id), buyerTxt = taskBuyer(i.id);
+        L.push(`　${idx+1}. ${i.title}（${i.dept}${cfg.f_deadline?`，${i.days_left===0?"今天截止":i.days_left+" 天后截止"}`:""}${cfg.f_budget?`，预算 ${fmt(i.budget_val)}`:""}${cfg.f_qual&&qualTxt?`，资格要求：${esc(qualShort(qualTxt))}`:""}${cfg.f_buyer&&buyerTxt?`，采购单位：${esc(buyerTxt)}`:""}）`);
+      });
+      if(d.deadline_soon.length>6) L.push(`　……另有 ${d.deadline_soon.length-6} 项，详见报表。`);
+    } else {
+      L.push("");
+      L.push(cfg.f_deadline?"三、重点提醒：🎉 暂无 7 天内截止的项目，节奏可控。":"三、重点提醒：🎉 暂无特别紧急的项目，节奏可控。");
+    }
+    L.push("");
+    L.push(`四、本周动态：周期内共 ${k.total} 个机会，本周新增 ${k.new_week} 条、手动录入 ${k.manual_count} 条。`);
+  } else {
+    L.push("");
+    L.push(`一、总量概览：本期收录市场情报 / 结果参考 ${k.ref_count} 条${cfg.f_budget?`，涉及金额合计 ${fmt(k.ref_amount)}`:""}。`);
+    if(d.ref_list.length){
+      L.push(`二、重点参考：${d.ref_list.slice(0,3).map(r=>`「${r.title}」`).join("、")}${d.ref_list.length>3?` 等 ${d.ref_list.length} 条`:"（共 "+d.ref_list.length+" 条）"}，可供投标决策参考。`);
+    }
+    L.push(`三、本周动态：周期内共 ${k.total} 个机会，本周新增 ${k.new_week} 条、手动录入 ${k.manual_count} 条。`);
+  }
+  L.push("");
+  L.push(`以上就是本周的业务机会汇报，请各位领导重点关注${cfg.f_deadline?"临期项目":"重点项目"}的推进情况。`);
+  return L.join("\n");
+}
+function topDepts(d){
+  // 以「已投标 + 已中标」优先、其次项目总量，判断推进最快的事业部
+  const rows = d.matrix.filter(r=>(r.bid+r.won)>0 || r.count>0);
+  if(!rows.length) return null;
+  return rows.slice().sort((a,b)=> (b.bid+b.won) - (a.bid+a.won) || (b.count-a.count) )[0];
+}
+function secondDeptText(d, first){
+  const rows = d.matrix.filter(r=>r.dept!==first && r.count>0).sort((a,b)=>b.count-a.count);
+  if(!rows.length) return "其余事业部待跟进情况请查看明细。";
+  const top2 = rows[0];
+  return `其次${top2.dept}共 ${top2.count} 个机会${cfg.f_budget?`、预算 ${fmt(top2.budget)}`:""}${rows.length>1?`，其余 ${rows.length-1} 个事业部详见明细`:""}。`;
+}
+function urgentText(d){
+  const n = d.deadline_soon.filter(i=>i.days_left<=2).length;
+  if(n>1) return `，其中 ${n} 个已进入 2 天倒计时`;
+  if(n===1) return `，其中 1 个已进入 2 天倒计时`;
+  return "";
+}
+
+// —— 视图二：📊 数据卡片（品牌 KPI 大卡 + 矩阵迷你表 + 临期高亮） ——
+function buildCardsHTML(d){
+  const k = d.kpi;
+  const bidMode = cfg.nature!=="ref";
+  let html = "";
+  if(bidMode){
+    const kpis = [
+      {k:"可投标机会", v:k.bid_count, sub:"在跟踪"},
+      {k:"预算合计", v:fmt(k.budget_total), sub:"万元"},
+      {k:"已中标", v:k.won, sub:"已投标 "+k.bid},
+      {k:"7 天内截止", v:k.deadline_7d, sub:"请优先处理", warn:k.deadline_7d>0},
+    ];
+    html += `<div class="yb-kpis">`+kpis.map(p=>`<div class="yb-kpi ${p.warn?"warn":""}"><div class="k">${p.k}</div><div class="v">${p.v}</div><div class="sub">${p.sub}</div></div>`).join("")+`</div>`;
+    if(d.matrix.length){
+      const cols = ["事业部","待跟进","评估中","已报名","已投标","已中标","合计"];
+      if(cfg.f_budget) cols.push("预算合计");
+      if(cfg.f_deadline) cols.push("临期");
+      if(cfg.f_buyer) cols.push("采购单位");
+      if(cfg.f_qual) cols.push("资格");
+      html += `<div class="yb-mini-wrap"><table class="yb-mini"><thead><tr>${cols.map(c=>`<th class="${c==="事业部"?"l":""}">${c}</th>`).join("")}</tr></thead><tbody>`;
+      html += d.matrix.map(r=>{
+        const ag = deptAgg(r.dept);
+        let c = `<td class="l"><b>${esc(r.dept)}</b></td>`;
+        c += `<td>${r.pending||0}</td><td>${r.evaluating||0}</td><td>${r.registered||0}</td><td>${r.bid||0}</td><td>${r.won||0}</td><td class="tot">${r.count}</td>`;
+        if(cfg.f_budget) c += `<td class="tot">${fmt(r.budget)}</td>`;
+        if(cfg.f_deadline) c += `<td>${r.deadline_7d?`<span class="warn-n">${r.deadline_7d}</span>`:"0"}</td>`;
+        if(cfg.f_buyer) c += `<td class="tot">${ag.buyers} 家</td>`;
+        if(cfg.f_qual) c += `<td class="tot">${ag.qual} 个</td>`;
+        return `<tr>${c}</tr>`;
+      }).join("");
+      html += `</tbody></table></div>`;
+    }
+  } else {
+    const kpis = [
+      {k:"市场情报", v:k.ref_count, sub:"条"},
+      {k:"情报金额", v:fmt(k.ref_amount), sub:"万元"},
+    ];
+    html += `<div class="yb-kpis">`+kpis.map(p=>`<div class="yb-kpi"><div class="k">${p.k}</div><div class="v">${p.v}</div><div class="sub">${p.sub}</div></div>`).join("")+`</div>`;
+  }
+  if(bidMode){
+    if(d.deadline_soon.length){
+      html += `<div class="yb-soon-h">${cfg.f_deadline?"⏰ 7 天内截止 · 请优先处理":"⚠️ 需优先跟进项目"}</div><div class="yb-soon">`;
+      html += d.deadline_soon.map(i=>{
+        const qualTxt = taskQual(i.id), buyerTxt = taskBuyer(i.id);
+        return `<div class="it">
+          ${cfg.f_deadline?`<span class="d ${i.days_left<=2?"urgent":""}">${i.days_left===0?"今天截止":i.days_left+" 天"}</span>`:""}
+          <a href="/?task=${encodeURIComponent(i.id)}" target="_blank">${esc(i.title)}</a>
+          <span class="tag">${i.dept}</span>
+          <span class="tag">${STATUS[i.status]||i.status}</span>
+          ${cfg.f_budget?`<span class="tag">💰 ${fmt(i.budget_val)}</span>`:""}
+          ${cfg.f_qual&&qualTxt?`<span class="tag" title="资格要求">📋 ${esc(qualShort(qualTxt))}</span>`:""}
+          ${cfg.f_buyer&&buyerTxt?`<span class="tag" title="采购单位">🏢 ${esc(buyerTxt)}</span>`:""}
+        </div>`;
+      }).join("");
+      html += `</div>`;
+    } else {
+      html += `<div class="yb-empty">${cfg.f_deadline?"🎉 暂无 7 天内截止的项目":"🎉 暂无需优先跟进的项目"}</div>`;
+    }
+  }
+  return html;
+}
+function buildCardsText(d){
+  const k = d.kpi;
+  const bidMode = cfg.nature!=="ref";
+  const L = [];
+  L.push(`【云滇周会摘要 · 数据卡片】${d.generated}`);
+  L.push("");
+  if(bidMode){
+    L.push(`可投标机会：${k.bid_count} 个${cfg.f_budget?` ｜ 预算合计：${fmt(k.budget_total)}`:""}`);
+    L.push(`已中标：${k.won} 个 ｜ 已投标：${k.bid} 个${cfg.f_deadline?` ｜ 7 天内截止：${k.deadline_7d} 个`:""}`);
+    if(d.matrix.length){
+      L.push("");
+      L.push("事业部进展：");
+      d.matrix.forEach(r=>{
+        const ag = deptAgg(r.dept);
+        L.push(`· ${r.dept}：共 ${r.count} 个（待跟进 ${r.pending} / 评估中 ${r.evaluating} / 已报名 ${r.registered} / 已投标 ${r.bid} / 已中标 ${r.won}）${cfg.f_budget?`预算 ${fmt(r.budget)}`:""}${cfg.f_deadline&&r.deadline_7d?`，临期 ${r.deadline_7d} 个`:""}${cfg.f_buyer?`，采购单位 ${ag.buyers} 家`:""}${cfg.f_qual?`，含资格要求 ${ag.qual} 个`:""}`);
+      });
+    }
+    if(d.deadline_soon.length){
+      L.push("");
+      L.push(cfg.f_deadline?"⏰ 临期提醒（7 天内截止）：":"⚠️ 需优先跟进项目：");
+      d.deadline_soon.forEach(i=>{
+        const qualTxt = taskQual(i.id), buyerTxt = taskBuyer(i.id);
+        L.push(`· ${i.title}（${i.dept}${cfg.f_deadline?`，${i.days_left===0?"今天截止":i.days_left+" 天后截止"}`:""}${cfg.f_budget?`，预算 ${fmt(i.budget_val)}`:""}${cfg.f_qual&&qualTxt?`，资格：${esc(qualShort(qualTxt))}`:""}${cfg.f_buyer&&buyerTxt?`，采购单位：${esc(buyerTxt)}`:""}）`);
+      });
+    }
+  } else {
+    L.push(`市场情报 / 结果参考：${k.ref_count} 条${cfg.f_budget?` ｜ 情报金额合计：${fmt(k.ref_amount)}`:""}`);
+  }
+  L.push("");
+  L.push(`周期内机会：${k.total} 个 ｜ 本周新增：${k.new_week} ｜ 手动录入：${k.manual_count}`);
+  return L.join("\n");
+}
+
+// —— 视图三：📝 Markdown 原文（保留原导出格式） ——
+function buildMarkdown(d){
+  const k = d.kpi;
+  const bidMode = cfg.nature!=="ref";
+  const lines = [];
+  lines.push("# 云滇业务机会周会报表摘要");
+  lines.push(`生成时间：${d.generated} ｜ 报表性质：${natureLabel()} ｜ 统计周期：${periodLabel()}`);
+  lines.push("");
+  lines.push("## 一、总览（KPI）");
+  if(bidMode){
+    lines.push(`- 可投标项目：${k.bid_count} 个${cfg.f_budget?` ｜ 预算合计：${fmt(k.budget_total)}`:""}`);
+  } else {
+    lines.push(`- 市场情报 / 结果参考：${k.ref_count} 条${cfg.f_budget?` ｜ 情报金额合计：${fmt(k.ref_amount)}`:""}`);
+  }
+  lines.push(`- 状态分布：待跟进 ${k.pending} · 评估中 ${k.evaluating} · 已报名 ${k.registered} · 已投标 ${k.bid} · 已中标 ${k.won} · 已放弃 ${k.abandoned}`);
+  lines.push(`- 周期内机会：${k.total} 个 ｜ 手动添加：${k.manual_count} 条 ｜ 本周新增：${k.new_week} 条${cfg.f_deadline?` ｜ 7 天内截止：${k.deadline_7d} 个`:""}`);
+  if(bidMode){
+    lines.push("");
+    lines.push("## 二、事业部 × 项目状态矩阵（可投标任务）");
+    const cols = ["事业部","待跟进","评估中","已报名","已投标","已中标","已放弃","合计"];
+    if(cfg.f_budget) cols.push("预算合计");
+    if(cfg.f_deadline) cols.push("7天内截止");
+    if(cfg.f_buyer) cols.push("采购单位");
+    if(cfg.f_qual) cols.push("含资格要求");
+    lines.push("| " + cols.join(" | ") + " |");
+    lines.push("|" + cols.map(()=>"---").join("|") + "|");
+    d.matrix.forEach(r=>{
+      const ag = deptAgg(r.dept);
+      const c = [r.dept, r.pending, r.evaluating, r.registered, r.bid, r.won, r.abandoned, r.count];
+      if(cfg.f_budget) c.push(fmt(r.budget));
+      if(cfg.f_deadline) c.push(r.deadline_7d);
+      if(cfg.f_buyer) c.push(`${ag.buyers} 家`);
+      if(cfg.f_qual) c.push(`${ag.qual} 个`);
+      lines.push("| " + c.join(" | ") + " |");
+    });
+  }
+  if(bidMode){
+    lines.push("");
+    if(d.deadline_soon.length){
+      lines.push(cfg.f_deadline?"## 三、临期项目（7 天内截止，请优先处理）":"## 三、需优先跟进项目");
+      d.deadline_soon.forEach((i,idx)=>{
+        const qualTxt = taskQual(i.id), buyerTxt = taskBuyer(i.id);
+        lines.push(`${idx+1}. ${i.title}（${i.dept}${cfg.f_deadline?`，还有 ${i.days_left} 天，截止 ${i.deadline}`:""}，状态：${STATUS[i.status]||i.status}${cfg.f_budget?`，预算 ${fmt(i.budget_val)}`:""}${cfg.f_qual&&qualTxt?`，资格要求：${esc(qualShort(qualTxt))}`:""}${cfg.f_buyer&&buyerTxt?`，采购单位：${esc(buyerTxt)}`:""}）`);
+      });
+    } else {
+      lines.push(cfg.f_deadline?"## 三、临期项目：暂无 7 天内截止的项目 🎉":"## 三、需优先跟进项目：暂无 🎉");
+    }
+  }
+  if(!bidMode && d.ref_list.length){
+    lines.push("");
+    lines.push("## 二、市场情报 / 结果参考清单");
+    d.ref_list.forEach((r,idx)=>{
+      const qualTxt = taskQual(r.id), buyerTxt = taskBuyer(r.id), dlTxt = (taskMap[r.id]&&taskMap[r.id].deadline)||"";
+      lines.push(`${idx+1}. ${r.title}（${r.dept}${cfg.f_buyer&&buyerTxt?`，采购单位：${esc(buyerTxt)}`:""}${cfg.f_deadline&&dlTxt?`，截止 ${esc(dlTxt)}`:""}${cfg.f_qual?`，资格/备注：${esc(qualTxt||r.remark||"—")}`:""}${r.supplier?`，中标方：${r.supplier}`:""}${cfg.f_budget?`，金额 ${fmt(r.budget_val)}`:""}）`);
+    });
+  }
+  return lines.join("\n");
+}
+function renderSummary(d){
+  summaryData = d;
+  document.getElementById("sm_talk").textContent = buildTalk(d);
+  document.getElementById("sm_cards").innerHTML = buildCardsHTML(d);
+  document.getElementById("sm_text").textContent = buildMarkdown(d);
+  document.getElementById("sm_export").textContent = summaryView==="talk" ? "⬇️ 导出 .txt" : "⬇️ 导出 .md";
+}
+let toastTimer = null;
+function toast(msg){
+  let t = document.getElementById("toast");
+  if(!t){ t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 2200);
+}
+function switchSummaryView(view){
+  summaryView = view;
+  document.querySelectorAll("#sm_tabs .sm-tab").forEach(b=>b.classList.toggle("active", b.dataset.view===view));
+  document.querySelectorAll("#summaryCard .sm-panel").forEach(p=>p.classList.toggle("active", p.id==="panel_"+view));
+  const btn = document.getElementById("sm_export");
+  btn.textContent = view==="talk" ? "⬇️ 导出 .txt" : "⬇️ 导出 .md";
+}
+document.querySelectorAll("#sm_tabs .sm-tab").forEach(b=>{
+  b.onclick = ()=>{ switchSummaryView(b.dataset.view); toast("已切换到" + b.textContent.trim()); };
+});
+function currentSummaryText(){
+  if(summaryView==="talk") return document.getElementById("sm_talk").textContent;
+  if(summaryView==="cards" && summaryData) return buildCardsText(summaryData);
+  return document.getElementById("sm_text").textContent;
+}
+async function copySummary(){
+  const text = currentSummaryText();
+  if(!text){ toast("暂无摘要内容"); return; }
+  try{
+    await navigator.clipboard.writeText(text);
+    toast("✅ 摘要已复制到剪贴板");
+  }catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toast("✅ 摘要已复制到剪贴板"); }
+    catch(_){ toast("复制失败，请手动选择复制"); }
+    ta.remove();
+  }
+}
+function exportSummary(){
+  const view = summaryView;
+  const text = currentSummaryText();
+  if(!text){ toast("暂无摘要内容"); return; }
+  const ext = view==="talk" ? "txt" : "md";
+  const tag = view==="talk" ? "汇报话术" : view==="cards" ? "数据卡片" : "摘要";
+  const name = `云滇业务周会_${tag}_${new Date().toISOString().slice(0,10)}.${ext}`;
+  const blob = new Blob(["\ufeff"+text], {type: ext==="md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(a.href);
+  toast(`✅ 已导出 ${name}`);
+}
+document.getElementById("sm_copy").onclick = copySummary;
+document.getElementById("sm_export").onclick = exportSummary;
+switchSummaryView(summaryView);
+
+applyCfgControls(); bindCfg(); load();
+</script>
+</body>
+</html>

@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云滇业务机会跟进看板</title>
+<style>
+:root{--bg:#F2F6FA;--card:#fff;--line:#E3EBF2;--text:#12283E;--muted:#5B7489;--blue:#0060B0;--blue-dark:#004A8A;--blue-light:#E8F2FA;--orange:#FF9900;--ink:#0B1F33;--green:#059669;--red:#DC2626;--amber:#D97706;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);}
+header{background:linear-gradient(100deg,#0B1F33 0%,#004A8A 60%,#0060B0 100%);border-top:3px solid #FF9900;color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+header h1{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}
+header h1::before{content:'';width:12px;height:20px;background:linear-gradient(180deg,#FF9900,#0060B0);border-radius:4px;display:inline-block}
+header .sub{font-size:12px;color:#9ca3af}
+.wrap{max-width:1280px;margin:0 auto;padding:20px 24px 60px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat .name{font-size:13px;color:var(--muted);font-weight:600}
+.stat .num{font-size:22px;font-weight:700;margin:4px 0 2px;color:var(--blue-dark)}
+.stat .meta{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tab{padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+.tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tab .cnt{opacity:.7;margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:12px}
+.card.ref{opacity:.82;border-left:3px solid #cbd5e1}
+.card.bid{border-left:3px solid var(--green)}
+.card .head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.card h3{font-size:14px;line-height:1.5;font-weight:600}
+.card h3 a{color:var(--text);text-decoration:none}
+.card h3 a:hover{color:var(--blue)}
+.badge{flex-shrink:0;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;font-weight:600}
+.badge.ref{background:#f3f4f6;color:var(--muted)}
+.badge.won{background:#d1fae5;color:#065f46}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin:8px 0}
+.meta b{color:var(--text)}
+.qual{font-size:12px;color:#374151;background:#f9fafb;border-radius:6px;padding:8px 10px;margin-bottom:10px;line-height:1.5}
+.qual:empty{display:none}
+.remark{font-size:12.5px;color:#92400e;background:#fff7e6;border-left:3px solid var(--orange);border-radius:6px;padding:8px 10px;margin-bottom:10px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.remark:empty{display:none}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+select.status{padding:6px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:#fff}
+.btn{padding:6px 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+.btn-blue{background:var(--blue);color:#fff}
+.btn-blue:hover{filter:brightness(1.08)}
+.feedback{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+.feedback .flist{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.fitem{font-size:12.5px;line-height:1.5}
+.fitem .who{font-weight:600}
+.fitem .ts{color:var(--muted);font-size:11px;margin-left:6px}
+.finput{display:flex;gap:8px;flex-wrap:wrap}
+.finput input,.finput textarea{border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit}
+.finput input{width:110px}
+.finput textarea{flex:1;min-width:220px;resize:vertical}
+.empty{color:var(--muted);text-align:center;padding:40px;font-size:14px}
+footer{margin-top:24px;text-align:center;color:var(--muted);font-size:12px}
+.st-badge{font-size:11px;padding:2px 8px;border-radius:999px;font-weight:600}
+.head-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.del-btn{background:none;border:1px solid #E3EBF2;border-radius:6px;padding:3px 7px;font-size:13px;cursor:pointer;opacity:.55;line-height:1}
+.del-btn:hover{opacity:1;background:#FEE2E2;border-color:#FCA5A5}
+.assign-btn{background:none;border:1px solid #BFD3E6;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer;color:var(--blue)}
+.assign-btn:hover{background:var(--blue-light)}
+.transfer-btn{background:none;border:1px solid #FDE68A;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer;color:#B45309}
+.transfer-btn:hover{background:#FFFBEB}
+.mform label{display:block;font-size:12px;font-weight:600;color:#6b7280;margin-bottom:4px}
+.mrow{margin-bottom:10px}
+.mrow input,.mrow textarea,.mrow2 input,.mrow2 select{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;font-family:inherit}
+.mrow textarea{resize:vertical}
+.mrow2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.navlink{color:#2563eb}
+.st-pending{background:#fef3c7;color:#92400e}.st-evaluating{background:#dbeafe;color:#1e40af}
+.st-registered{background:#ede9fe;color:#5b21b6}.st-bid{background:#fce7f3;color:#9d174d}
+.st-won{background:#d1fae5;color:#065f46}.st-abandoned{background:#f3f4f6;color:#6b7280}
+/* ---- 筛选栏 ---- */
+.filterbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.qbtns{display:flex;gap:8px;flex-wrap:wrap}
+.qbtn{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted)}
+.qbtn.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.qbtn.ref.active{background:#6b7280;border-color:#6b7280}
+.qbtn.mine.active{background:var(--green);border-color:var(--green)}
+.fcontrols{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fcontrols select{padding:6px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:#fff;color:var(--text)}
+.fcontrols .fhint{font-size:12px;color:var(--muted)}
+/* ---- 新增卡片高亮 ---- */
+@keyframes flashNew{0%{background:#fff7e0;box-shadow:0 0 0 3px var(--orange)}100%{background:var(--card);box-shadow:none}}
+.card.flash-new{animation:flashNew 2.4s ease 1}
+/* ---- 详情弹窗 ---- */
+.dm-card{background:#fff;border-radius:14px;width:min(680px,94vw);max-height:92vh;overflow:auto;padding:24px}
+.dm-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.dm-head h3{font-size:16px;line-height:1.5;font-weight:700;flex:1}
+.dm-x{background:#f3f4f6;border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:14px;color:#374151;flex-shrink:0}
+.dm-x:hover{background:#e5e7eb}
+.dm-badges{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.dm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.dm-cell{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.dm-k{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:3px}
+.dm-v{font-size:13px;color:var(--text);word-break:break-all}
+.dm-sec{margin-bottom:14px}
+.dm-txt{font-size:13px;color:#374151;line-height:1.6;background:#f9fafb;border-radius:8px;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
+.dm-link{display:inline-block;font-size:13px;color:var(--blue);font-weight:600;text-decoration:none;background:var(--blue-light);border-radius:8px;padding:8px 14px}
+.dm-link:hover{filter:brightness(.97)}
+.dm-prog{display:flex;flex-direction:column;gap:8px;background:#f8fafc;border-radius:8px;padding:12px;margin-bottom:10px;max-height:220px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📋 云滇业务机会跟进看板</h1>
+    <div class="sub">各事业部任务分配 · 进展同步 · 数据来自中国政府采购网（ccgp）</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span id="who" style="font-size:13px;color:#e5e7eb"></span>
+    <a id="adminLink" href="/admin" style="display:none;font-size:13px;color:#93c5fd;text-decoration:none">用户管理</a>
+    <a href="/report" style="font-size:13px;color:#93c5fd;text-decoration:none">📊 周会报表</a>
+    <button id="logoutBtn" style="background:transparent;border:1px solid #4b5563;color:#e5e7eb;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer">退出</button>
+  </div>
+</header>
+<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div class="actions-row">
+      <button class="btn btn-blue" id="addBtn">＋ 添加业务机会</button>
+      <a class="navlink" href="/report" style="margin-left:12px;color:#2563eb;text-decoration:none;font-size:13px">📊 周会报表</a>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <!-- 快捷筛选 + 多条件筛选栏 -->
+  <div class="filterbar" id="filterbar">
+    <div class="qbtns">
+      <button class="qbtn active" data-b="all">全部</button>
+      <button class="qbtn" data-b="1">🎯 只看可投标</button>
+      <button class="qbtn ref" data-b="0">📄 只看结果参考</button>
+      <button class="qbtn mine" data-b="mine">👤 我的项目</button>
+    </div>
+    <div class="fcontrols">
+      <select id="f_dept" title="事业部"><option value="全部">全部事业部</option></select>
+      <select id="f_owner" title="负责人"><option value="">全部负责人</option></select>
+      <select id="f_nature" title="性质">
+        <option value="">全部性质</option>
+        <option value="投标机会">投标机会</option>
+        <option value="结果参考">结果参考</option>
+        <option value="市场情报">市场情报</option>
+      </select>
+      <select id="f_status" title="状态">
+        <option value="">全部状态</option>
+        <option value="pending">待跟进</option>
+        <option value="evaluating">评估中</option>
+        <option value="registered">已报名</option>
+        <option value="bid">已投标</option>
+        <option value="won">已中标</option>
+        <option value="abandoned">已放弃</option>
+      </select>
+      <button class="btn btn-blue" id="f_apply">应用筛选</button>
+      <button class="btn" id="f_reset" style="background:#f3f4f6;color:#374151">重置</button>
+      <span class="fhint" id="f_hint"></span>
+    </div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div id="cards"></div>
+  <footer>提示：点击项目标题可查看机会详情；详情内可打开 ccgp 原公告；状态与反馈实时保存，局域网内同事可同时使用。</footer>
+</div>
+
+<!-- 手动添加业务机会弹窗 -->
+<div id="modal" style="display:none;position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:100;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;width:min(640px,94vw);max-height:92vh;overflow:auto;padding:24px">
+    <h3 style="margin-bottom:16px">＋ 手动添加业务机会</h3>
+    <div class="mform">
+      <div class="mrow"><label>项目标题 *</label><input id="m_title" placeholder="如：云南省某单位2026年信息化建设项目招标公告"></div>
+      <div class="mrow2">
+        <div><label>事业部</label>
+          <select id="m_dept"><option>信息化事业部</option><option>培训事业部</option><option>教育研究院</option><option>国际交流</option><option>品牌文化</option><option>招生就业与产教融合</option></select>
+        </div>
+        <div><label>性质</label>
+          <select id="m_nature"><option value="投标机会">投标机会</option><option value="结果参考">结果参考</option><option value="市场情报">市场情报</option></select>
+        </div>
+        <div><label>分类（可选）</label><input id="m_sub" placeholder="如：安全服务、干部培训"></div>
+      </div>
+      <div class="mrow2">
+        <div><label>预算/金额（万元）</label><input id="m_budget" placeholder="如：120.5"></div>
+        <div><label>投标截止时间</label><input id="m_deadline" placeholder="如：2026年08月30日 09:00"></div>
+        <div><label>采购单位</label><input id="m_buyer"></div>
+      </div>
+      <div class="mrow"><label>公告链接</label><input id="m_url" placeholder="http://..."></div>
+      <div class="mrow"><label>资格/单位要求</label><textarea id="m_qual" rows="2" placeholder="如：专门面向中小企业；需具备XX资质"></textarea></div>
+      <div class="mrow"><label>备注</label><textarea id="m_remark" rows="2" placeholder="补充说明，如来源渠道、联系人、跟进注意点"></textarea></div>
+    </div>
+    <div class="err" id="m_err" style="color:#dc2626;font-size:13px;min-height:18px;margin-top:8px"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="m_cancel" style="background:#f3f4f6;color:#374151">取消</button>
+      <button class="btn btn-blue" id="m_save">保存并加入看板</button>
+    </div>
+  </div>
+</div>
+
+<!-- 机会详情弹窗 -->
+<div id="detailModal" style="display:none;position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:110;align-items:center;justify-content:center">
+  <div class="dm-card">
+    <div class="dm-head">
+      <h3 id="dm_title"></h3>
+      <div style="display:flex;gap:8px;flex-shrink:0">
+        <button class="btn btn-blue" id="dm_edit_btn" style="padding:6px 14px">✏️ 编辑</button>
+        <button class="dm-x" id="dm_close" title="关闭">✕</button>
+      </div>
+    </div>
+    <div id="dm_view">
+      <div class="dm-badges">
+        <span class="badge" id="dm_nature"></span>
+        <span class="st-badge" id="dm_status_badge"></span>
+      </div>
+      <div class="dm-grid">
+        <div class="dm-cell"><div class="dm-k">事业部</div><div id="dm_dept" class="dm-v"></div></div>
+        <div class="dm-cell"><div class="dm-k">负责人</div><div id="dm_assign" class="dm-v"></div>
+          <div id="dm_owner_actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+        </div>
+        <div class="dm-cell"><div class="dm-k">采购单位</div><div id="dm_buyer" class="dm-v"></div></div>
+        <div class="dm-cell"><div class="dm-k">预算 / 金额</div><div id="dm_budget" class="dm-v"></div></div>
+        <div class="dm-cell"><div class="dm-k">投标截止</div><div id="dm_deadline" class="dm-v"></div></div>
+        <div class="dm-cell"><div class="dm-k">发布时间</div><div id="dm_pub" class="dm-v"></div></div>
+        <div class="dm-cell"><div class="dm-k">分类</div><div id="dm_sub" class="dm-v"></div></div>
+      </div>
+      <div class="dm-sec"><div class="dm-k">资格 / 单位要求</div><div id="dm_qual" class="dm-txt"></div></div>
+      <div class="dm-sec"><div class="dm-k">备注</div><div id="dm_remark" class="dm-txt"></div></div>
+      <div class="dm-sec"><a id="dm_url" class="dm-link" target="_blank" rel="noopener">🔗 查看 ccgp 原公告 →</a></div>
+      <div class="dm-sec">
+        <div class="dm-k">更新状态</div>
+        <div class="row">
+          <select id="dm_status" class="status"></select>
+          <button class="btn btn-blue" id="dm_status_btn">保存状态</button>
+        </div>
+      </div>
+      <div class="dm-sec">
+        <div class="dm-k">跟进进展</div>
+        <div id="dm_progress" class="dm-prog"></div>
+        <div class="finput">
+          <input placeholder="姓名" id="dm_name">
+          <textarea placeholder="填写跟进进展 / 反馈…" id="dm_content" style="flex:1;min-width:220px;resize:vertical"></textarea>
+          <button class="btn btn-blue" id="dm_feedback_btn">提交反馈</button>
+        </div>
+      </div>
+    </div>
+    <!-- 编辑模式：可编辑表单 -->
+    <div id="dm_edit" style="display:none">
+      <div class="mform">
+        <div class="mrow"><label>项目标题 *</label><input id="de_title" placeholder="如：云南省某单位2026年信息化建设项目招标公告"></div>
+        <div class="mrow2">
+          <div><label>事业部</label>
+            <select id="de_dept"><option>信息化事业部</option><option>培训事业部</option><option>教育研究院</option><option>国际交流</option><option>品牌文化</option><option>招生就业与产教融合</option></select>
+          </div>
+          <div><label>性质</label>
+            <select id="de_nature"><option value="投标机会">投标机会</option><option value="结果参考">结果参考</option><option value="市场情报">市场情报</option></select>
+          </div>
+          <div><label>分类（可选）</label><input id="de_sub" placeholder="如：安全服务、干部培训"></div>
+        </div>
+        <div class="mrow2">
+          <div><label>预算/金额（万元）</label><input id="de_budget" placeholder="如：120.5"></div>
+          <div><label>投标截止时间</label><input id="de_deadline" placeholder="如：2026年08月30日 09:00"></div>
+          <div><label>采购单位</label><input id="de_buyer"></div>
+        </div>
+        <div class="mrow"><label>公告链接</label><input id="de_url" placeholder="http://..."></div>
+        <div class="mrow"><label>资格/单位要求</label><textarea id="de_qual" rows="2" placeholder="如：专门面向中小企业；需具备XX资质"></textarea></div>
+        <div class="mrow"><label>备注</label><textarea id="de_remark" rows="2" placeholder="补充说明，如来源渠道、联系人、跟进注意点"></textarea></div>
+      </div>
+      <div class="err" id="de_err" style="color:#dc2626;font-size:13px;min-height:18px;margin-top:8px"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px">
+        <button class="btn" id="de_cancel" style="background:#f3f4f6;color:#374151">取消</button>
+        <button class="btn btn-blue" id="de_save">保存修改</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 指派负责人弹窗 -->
+<div id="assignModal" style="display:none;position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:120;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;width:min(520px,94vw);max-height:92vh;overflow:auto;padding:24px">
+    <h3 style="margin-bottom:4px" id="as_title">📌 指派负责人</h3>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px" id="assign_task_title"></div>
+    <div class="mform">
+      <div class="mrow"><label>主负责人（owner）</label>
+        <select id="as_owner"><option value="">不指派</option></select>
+      </div>
+      <div class="mrow" id="as_leader_row"><label>分管领导（leader）</label>
+        <select id="as_leader"><option value="">不指派</option></select>
+      </div>
+    </div>
+    <div class="err" id="as_err" style="color:#dc2626;font-size:13px;min-height:18px"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="as_cancel" style="background:#f3f4f6;color:#374151">取消</button>
+      <button class="btn btn-blue" id="as_save">保存指派</button>
+    </div>
+  </div>
+</div>
+<script>
+const STATUS = {pending:"待跟进",evaluating:"评估中",registered:"已报名",bid:"已投标",won:"已中标",abandoned:"已放弃"};
+const DEPTS = ["信息化事业部","培训事业部","教育研究院","国际交流","品牌文化","招生就业与产教融合"];
+const ASSIGN_ROLES = ["admin","general_manager","vice_general_manager"];
+let allTasks = [];
+let activeDept = "全部";
+let me = null;
+let highlightId = null;
+let detailId = null;
+let filters = {biddable:"", nature:"", status:"", mine:false, owner:""};
+let userOptions = [];
+let assignTaskId = null;
+
+function canAssign(){ return me && ASSIGN_ROLES.includes(me.role); }
+// ---- F14 负责人认领 / 转派权限 ----
+// 转派入口：admin/general_manager/vice_general_manager 或当前主负责人（owner）可见
+function canTransfer(t){
+  if(!me || !t) return false;
+  if(ASSIGN_ROLES.includes(me.role)) return true;
+  return String(t.owner_id||"") === String(me.id);
+}
+// 认领按钮：未认领（owner 为空）时任何登录用户可认领；已认领时仅当前主负责人或分管领导可认领（leader 可接管为 owner）
+function canClaim(t){
+  if(!me || !t) return false;
+  const uid = String(me.id);
+  const isOwner = String(t.owner_id||"") === uid;
+  if(isOwner) return false;          // 已是主负责人，无需认领
+  if(!t.owner_id) return true;       // 未认领：可一键认领
+  const isLeader = String(t.leader_id||"") === uid;
+  return isLeader;                   // 已认领：仅 leader 可接管
+}
+function ownerMeta(t){
+  const parts = [];
+  if(t.owner_name) parts.push(`主责: ${esc(t.owner_name)}`);
+  if(t.leader_name) parts.push(`分管: ${esc(t.leader_name)}`);
+  return parts.length ? `<span>👤 ${parts.join(" ｜ ")}</span>` : "";
+}
+
+async function loadUserOptions(){
+  try{
+    const d = await api("/api/users/options");
+    userOptions = d.users || [];
+  }catch(e){ userOptions = []; }
+}
+function fillOwnerFilter(){
+  const sel = document.getElementById("f_owner");
+  sel.innerHTML = `<option value="">全部负责人</option>` + userOptions.map(u=>
+    `<option value="${String(u.id)}">${esc(u.name)}${u.dept?` · ${esc(u.dept)}`:''}${u.role_label?` · ${esc(u.role_label)}`:''}${u.role_alias?`（${esc(u.role_alias)}·${esc(u.role_job)}）`:''}</option>`
+  ).join("");
+}
+
+async function loadMe(){
+  const res = await fetch("/api/me");
+  if(res.status===401){ location.href="/login"; return null; }
+  const d = await res.json();
+  me = d.user;
+  const roleText = me.role_alias
+    ? ` · ${me.role_alias}（${me.role_job || me.role_label || ""}）`
+    : (me.role_label ? ` · ${me.role_label}` : "");
+  document.getElementById("who").textContent = `${me.display_name||me.username} · ${me.dept||"—"}${roleText}`;
+  if(me.role==="admin") document.getElementById("adminLink").style.display = "inline";
+  return me;
+}
+document.getElementById("logoutBtn").onclick = async ()=>{ await fetch("/api/logout",{method:"POST"}); location.href="/login"; };
+
+// 手动添加业务机会
+document.getElementById("addBtn").onclick = ()=> document.getElementById("modal").style.display = "flex";
+document.getElementById("m_cancel").onclick = ()=>{ document.getElementById("modal").style.display = "none"; };
+document.getElementById("m_save").onclick = async ()=>{
+  const err = document.getElementById("m_err"); err.textContent = "";
+  const title = document.getElementById("m_title").value.trim();
+  if(title.length < 4){ err.textContent = "项目标题至少 4 个字"; return; }
+  const budgetRaw = document.getElementById("m_budget").value.trim();
+  const payload = {
+    title,
+    dept: document.getElementById("m_dept").value,
+    nature: document.getElementById("m_nature").value,
+    sub: document.getElementById("m_sub").value.trim(),
+    budget_raw: budgetRaw ? budgetRaw + " 万元" : "",
+    deadline: document.getElementById("m_deadline").value.trim(),
+    buyer: document.getElementById("m_buyer").value.trim(),
+    url: document.getElementById("m_url").value.trim(),
+    qual: document.getElementById("m_qual").value.trim(),
+    remark: document.getElementById("m_remark").value.trim(),
+  };
+  try{
+    const d = await api("/api/tasks", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+    document.getElementById("modal").style.display = "none";
+    ["m_title","m_sub","m_budget","m_deadline","m_buyer","m_url","m_qual","m_remark"].forEach(id=>document.getElementById(id).value="");
+    // 重置筛选到“全部”，确保新任务可见
+    filters = {biddable:"", nature:"", status:"", mine:false, owner:""};
+    setDept("全部");
+    highlightId = d.id;          // 加载后滚动并高亮新卡片
+    await load();
+    alert("✅ 已添加并加入看板");
+  }catch(e){ err.textContent = e.message; }
+};
+
+async function api(path, opts={}){
+  const res = await fetch(path, opts);
+  if(res.status===401){ location.href="/login"; throw new Error("未登录"); }
+  if(!res.ok){ const e = await res.json().catch(()=>({})); throw new Error(e.error||"请求失败"); }
+  return res.json();
+}
+
+async function init(){
+  const m = await loadMe();
+  if(!m) return;
+  await loadUserOptions();
+  fillOwnerFilter();
+  await load();
+  // 支持 URL 参数 ?task=<id> 刷新后直达详情
+  const taskId = new URLSearchParams(location.search).get("task");
+  if(taskId) openDetail(taskId);
+}
+
+function renderStats(){
+  const stats = {};
+  for(const t of allTasks){
+    const s = stats[t.dept] ||= {n:0,biddable:0,budget:0,ref:0};
+    s.n++;
+    if(t.biddable){ s.biddable++; if(t.budget_val) s.budget += t.budget_val; }
+    else s.ref++;
+  }
+  let totalBudget = 0, totalBid = 0;
+  DEPTS.forEach(d=>{ if(stats[d]) totalBudget += stats[d].budget; });
+  allTasks.forEach(t=>{ if(t.biddable) totalBid++; });
+  const el = document.getElementById("stats");
+  el.innerHTML = `<div class="stat"><div class="name">全部任务</div><div class="num">${allTasks.length}</div><div class="meta">可投标 ${totalBid} 条 ｜ 预算合计 ${fmt(totalBudget)}</div></div>` +
+    DEPTS.filter(d=>stats[d]).map(d=>{
+      const s = stats[d];
+      return `<div class="stat"><div class="name">${d}</div><div class="num">${s.biddable}</div><div class="meta">可投标 ${s.biddable} 条 ｜ 预算 ${fmt(s.budget)} ｜ 参考 ${s.ref}</div></div>`;
+    }).join("");
+}
+function fmt(v){ return v ? (Math.round(v*100)/100).toLocaleString("zh-CN")+" 万" : "—"; }
+
+function setDept(d){
+  activeDept = d;
+  renderTabs();
+  syncFilterControls();
+  renderCards();
+}
+
+function renderTabs(){
+  const depts = ["全部", ...DEPTS.filter(d=>allTasks.some(t=>t.dept===d))];
+  const el = document.getElementById("tabs");
+  el.innerHTML = depts.map(d=>`<div class="tab ${d===activeDept?"active":""}" data-dept="${d}">${d}<span class="cnt">${d==="全部"?allTasks.length:allTasks.filter(t=>t.dept===d).length}</span></div>`).join("");
+  el.querySelectorAll(".tab").forEach(tab=>tab.onclick = ()=>{ setDept(tab.dataset.dept); });
+}
+
+// ---- 筛选栏 ----
+function initFilterbar(){
+  const deptSel = document.getElementById("f_dept");
+  deptSel.innerHTML = `<option value="全部">全部事业部</option>` + DEPTS.map(d=>`<option value="${d}">${d}</option>`).join("");
+  document.querySelectorAll(".qbtn").forEach(b=> b.onclick = ()=>{
+    const v = b.dataset.b;
+    if(v==="mine"){ filters.mine = !filters.mine; }
+    else { filters.biddable = v==="all" ? "" : v; }
+    syncFilterControls();
+    renderCards();
+  });
+  document.getElementById("f_dept").onchange = e=> setDept(e.target.value);
+  document.getElementById("f_nature").onchange = e=>{ filters.nature = e.target.value; };
+  document.getElementById("f_status").onchange = e=>{ filters.status = e.target.value; };
+  document.getElementById("f_owner").onchange = e=>{ filters.owner = e.target.value; renderCards(); };
+  document.getElementById("f_apply").onclick = ()=>{ syncFilterControls(); renderCards(); };
+  document.getElementById("f_reset").onclick = ()=>{
+    filters = {biddable:"", nature:"", status:"", mine:false, owner:""};
+    setDept("全部");
+  };
+}
+function syncFilterControls(){
+  document.querySelectorAll(".qbtn").forEach(b=>{
+    if(b.dataset.b==="mine"){ b.classList.toggle("active", !!filters.mine); return; }
+    b.classList.toggle("active", (b.dataset.b==="all"?"all":b.dataset.b) === (filters.biddable===""?"all":filters.biddable));
+  });
+  document.getElementById("f_dept").value = activeDept;
+  document.getElementById("f_nature").value = filters.nature;
+  document.getElementById("f_status").value = filters.status;
+  document.getElementById("f_owner").value = filters.owner;
+  const activeCount = (activeDept!=="全部"?1:0) + Object.values(filters).filter(v=>v!=="" && v!==false).length;
+  document.getElementById("f_hint").textContent = activeCount ? `当前 ${activeCount} 项筛选生效` : "";
+}
+
+function filteredTasks(){
+  return allTasks.filter(t=>{
+    if(activeDept!=="全部" && t.dept!==activeDept) return false;
+    if(filters.biddable==="1" && !t.biddable) return false;
+    if(filters.biddable==="0" && t.biddable) return false;
+    if(filters.nature && t.nature!==filters.nature) return false;
+    if(filters.status && t.status!==filters.status) return false;
+    if(filters.mine && me){
+      const uid = String(me.id);
+      if(String(t.owner_id||"")!==uid && String(t.leader_id||"")!==uid) return false;
+    }
+    if(filters.owner){
+      const oid = String(filters.owner);
+      if(String(t.owner_id||"")!==oid && String(t.leader_id||"")!==oid) return false;
+    }
+    return true;
+  });
+}
+
+function renderCards(){
+  const list = filteredTasks()
+    .sort((a,b)=> (a.biddable===b.biddable?0:a.biddable?-1:1) || (a.deadline<b.deadline?-1:1));
+  const el = document.getElementById("cards");
+  if(!list.length){ el.innerHTML = `<div class="empty">暂无符合条件的任务</div>`; return; }
+  el.innerHTML = list.map(t=>cardHTML(t)).join("");
+  el.querySelectorAll(".status").forEach(sel=> sel.onchange = ()=> setStatus(sel.dataset.id, sel.value));
+  el.querySelectorAll(".fbtn").forEach(btn=> btn.onclick = ()=> addProgress(btn.dataset.id));
+  el.querySelectorAll(".del-btn").forEach(btn=> btn.onclick = ()=> deleteTask(btn.dataset.del));
+  el.querySelectorAll(".assign-btn").forEach(btn=> btn.onclick = ()=> openAssign(btn.dataset.assign));
+  el.querySelectorAll(".transfer-btn").forEach(btn=> btn.onclick = ()=> openTransfer(btn.dataset.transfer));
+  el.querySelectorAll(".open-detail").forEach(a=> a.onclick = (e)=>{ e.preventDefault(); openDetail(a.dataset.open); });
+}
+
+function stBadge(s){ return `<span class="st-badge st-${s}">${STATUS[s]||s}</span>`; }
+
+function cardHTML(t){
+  const prog = (t.progress||[]).map(p=>`<div class="fitem"><span class="who">${esc(p.name||"匿名")}</span><span class="ts">${esc(p.ts)}</span><br>${esc(p.content)}</div>`).join("");
+  const deadline = t.deadline ? deadlineHTML(t) : `<span>⏰ 未披露</span>`;
+  const isRef = !t.biddable;
+  return `<div class="card ${isRef?"ref":"bid"}" data-card="${esc(t.id)}">
+    <div class="head">
+      <h3><a class="open-detail" data-open="${esc(t.id)}" href="?task=${encodeURIComponent(t.id)}">${esc(t.title)}</a></h3>
+      <div class="head-actions">
+        <span class="badge ${isRef?"ref":""}">${isRef?"参考":t.sub}</span>
+        ${canAssign()?`<button class="assign-btn" data-assign="${esc(t.id)}" title="指派负责人">📌 指派</button>`:""}
+        ${canTransfer(t)?`<button class="transfer-btn" data-transfer="${esc(t.id)}" title="转派主负责人">↔️ 转派</button>`:""}
+        <button class="del-btn" data-del="${esc(t.id)}" title="删除该项目">🗑</button>
+      </div>
+    </div>
+    <div class="meta">
+      <span>🏢 ${esc(t.buyer||"—")}</span>
+      <span>💰 <b>${fmt(t.budget_val)}</b></span>
+      <span>${deadline}</span>
+      ${t.supplier?`<span>🏆 ${esc(t.supplier)}</span>`:""}
+      ${t.pub_date?`<span>📅 ${t.pub_date}</span>`:""}
+      ${ownerMeta(t)}
+    </div>
+    ${t.qual?`<div class="qual">📋 ${esc(t.qual)}</div>`:""}
+    ${t.remark?`<div class="remark">📝 ${esc(t.remark)}</div>`:""}
+    <div class="row">
+      <select class="status" data-id="${t.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
+      ${stBadge(t.status)}
+    </div>
+    <div class="feedback">
+      <div class="flist">${prog||'<div style="color:#9ca3af;font-size:12px">暂无进展反馈</div>'}</div>
+      <div class="finput">
+        <input placeholder="姓名" class="fname-${t.id}">
+        <textarea placeholder="填写跟进进展 / 反馈，如：已联系代理机构、准备资质材料…" class="fcontent-${t.id}"></textarea>
+        <button class="btn btn-blue fbtn" data-id="${t.id}">提交反馈</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ---- F13 截止前提醒：days_left 存在且 0<=days_left<=3 时红色高亮 ----
+function deadlineHTML(t){
+  const dl = t.days_left;
+  const urgent = typeof dl === "number" && dl >= 0 && dl <= 3;
+  const tag = dl === 0 ? "今天截止" : `${dl} 天后截止`;
+  if(urgent){
+    return `<span>⏰ <b style="color:var(--red)">${esc(t.deadline)}</b> <span style="color:var(--red);font-weight:700">⏰ ${tag}</span></span>`;
+  }
+  return `<span>⏰ <b>${esc(t.deadline)}</b></span>`;
+}
+
+async function deleteTask(id){
+  if(!confirm("确定删除该项目？删除后不可恢复（含其跟进反馈）。")) return;
+  try{
+    await api(`/api/tasks/${id}`, {method:"DELETE"});
+    await load();
+    alert("✅ 项目已删除");
+  }catch(e){ alert(e.message); }
+}
+
+async function setStatus(id, status){
+  try{
+    await api(`/api/tasks/${id}/status`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({status})});
+    await load();
+    if(detailId) fillDetail(detailId);
+  }catch(e){ alert(e.message); }
+}
+async function addProgress(id){
+  const name = document.querySelector(`.fname-${id}`).value.trim() || (me? (me.display_name||me.username) : "");
+  const content = document.querySelector(`.fcontent-${id}`).value.trim();
+  if(!content){ alert("请填写反馈内容"); return; }
+  try{
+    await api(`/api/tasks/${id}/progress`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name, content})});
+    document.querySelector(`.fcontent-${id}`).value = "";
+    await load();
+    if(detailId) fillDetail(detailId);
+  }catch(e){ alert(e.message); }
+}
+// ---- F14 认领为主负责人：POST /api/tasks/<id>/claim ----
+async function claimTask(id){
+  const t = allTasks.find(x=>x.id===id);
+  const hasOwner = !!(t && t.owner_id);
+  const msg = hasOwner
+    ? `该任务当前主负责人为「${t.owner_name?esc(t.owner_name):"他人"}」。确认接管为主负责人？`
+    : "确认认领为该项目的主负责人？";
+  if(!confirm(msg)) return;
+  try{
+    await api(`/api/tasks/${id}/claim`, {method:"POST"});
+    await load();
+    if(detailId) fillDetail(detailId);
+    alert("✅ 已认领为主负责人");
+  }catch(e){ alert(e.message); }
+}
+
+// ---- 机会详情弹窗 ----
+document.getElementById("dm_close").onclick = closeDetail;
+document.getElementById("dm_edit_btn").onclick = ()=>{ if(detailId) enterEditMode(); };
+document.getElementById("de_cancel").onclick = exitEditMode;
+document.getElementById("de_save").onclick = saveEdit;
+document.getElementById("dm_status_btn").onclick = async ()=>{
+  if(!detailId) return;
+  const status = document.getElementById("dm_status").value;
+  await setStatus(detailId, status);
+};
+document.getElementById("dm_feedback_btn").onclick = async ()=>{
+  if(!detailId) return;
+  const name = document.getElementById("dm_name").value.trim() || (me? (me.display_name||me.username) : "");
+  const content = document.getElementById("dm_content").value.trim();
+  if(!content){ alert("请填写反馈内容"); return; }
+  try{
+    await api(`/api/tasks/${detailId}/progress`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name, content})});
+    document.getElementById("dm_content").value = "";
+    await load();
+    fillDetail(detailId);
+  }catch(e){ alert(e.message); }
+};
+document.getElementById("detailModal").addEventListener("click", e=>{ if(e.target.id==="detailModal") closeDetail(); });
+
+// ---- 指派 / 转派负责人弹窗（assign 模式：owner+leader；transfer 模式：仅新主负责人） ----
+let assignMode = "assign";
+document.getElementById("as_cancel").onclick = ()=>{ document.getElementById("assignModal").style.display = "none"; assignTaskId = null; };
+document.getElementById("as_save").onclick = ()=> { assignMode==="transfer" ? saveTransfer() : saveAssign(); };
+document.getElementById("assignModal").addEventListener("click", e=>{ if(e.target.id==="assignModal"){ document.getElementById("assignModal").style.display = "none"; assignTaskId = null; } });
+
+function openAssign(id){
+  const t = allTasks.find(x=>x.id===id);
+  if(!t) return;
+  assignTaskId = id;
+  assignMode = "assign";
+  document.getElementById("as_title").textContent = "📌 指派负责人";
+  document.getElementById("as_leader_row").style.display = "";
+  document.getElementById("assign_task_title").textContent = `当前项目：${t.title}`;
+  const opts = (cur)=>`<option value="">不指派</option>` + userOptions.map(u=>
+    `<option value="${String(u.id)}" ${String(cur||"")===String(u.id)?"selected":""}>${esc(u.name)}${u.dept?` · ${esc(u.dept)}`:''}${u.role_label?` · ${esc(u.role_label)}`:''}${u.role_alias?`（${esc(u.role_alias)}·${esc(u.role_job)}）`:''}</option>`
+  ).join("");
+  document.getElementById("as_owner").innerHTML = opts(t.owner_id);
+  document.getElementById("as_leader").innerHTML = opts(t.leader_id);
+  document.getElementById("as_err").textContent = "";
+  document.getElementById("assignModal").style.display = "flex";
+}
+// ---- F14 转派：选择新的主负责人 → POST /api/tasks/<id>/transfer ----
+function openTransfer(id){
+  const t = allTasks.find(x=>x.id===id);
+  if(!t) return;
+  assignTaskId = id;
+  assignMode = "transfer";
+  document.getElementById("as_title").textContent = "↔️ 转派主负责人";
+  document.getElementById("as_leader_row").style.display = "none";
+  document.getElementById("assign_task_title").textContent = `当前项目：${t.title} ｜ 当前主负责人：${t.owner_name?esc(t.owner_name):"未指派"}`;
+  document.getElementById("as_owner").innerHTML = userOptions.map(u=>
+    `<option value="${String(u.id)}" ${String(t.owner_id||"")===String(u.id)?"selected":""}>${esc(u.name)}${u.dept?` · ${esc(u.dept)}`:''}${u.role_label?` · ${esc(u.role_label)}`:''}${u.role_alias?`（${esc(u.role_alias)}·${esc(u.role_job)}）`:''}</option>`
+  ).join("");
+  document.getElementById("as_leader").innerHTML = `<option value="">不指派</option>`;
+  document.getElementById("as_err").textContent = "";
+  document.getElementById("assignModal").style.display = "flex";
+}
+async function saveTransfer(){
+  const err = document.getElementById("as_err"); err.textContent = "";
+  const ownerVal = document.getElementById("as_owner").value;
+  if(!ownerVal){ err.textContent = "请选择新的主负责人"; return; }
+  try{
+    await api(`/api/tasks/${assignTaskId}/transfer`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({owner_id: Number(ownerVal)})});
+    document.getElementById("assignModal").style.display = "none";
+    assignTaskId = null;
+    await load();
+    if(detailId) fillDetail(detailId);
+  }catch(e){ err.textContent = e.message; }
+}
+async function saveAssign(){
+  const err = document.getElementById("as_err"); err.textContent = "";
+  const ownerVal = document.getElementById("as_owner").value;
+  const leaderVal = document.getElementById("as_leader").value;
+  const payload = {};
+  payload.owner_id = ownerVal==="" ? null : Number(ownerVal);
+  payload.leader_id = leaderVal==="" ? null : Number(leaderVal);
+  try{
+    await api(`/api/tasks/${assignTaskId}/assign`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+    document.getElementById("assignModal").style.display = "none";
+    assignTaskId = null;
+    await load();
+    if(detailId) fillDetail(detailId);
+  }catch(e){ err.textContent = e.message; }
+}
+
+function fillDetail(id){
+  const t = allTasks.find(x=>x.id===id);
+  if(!t) return false;
+  detailId = id;
+  document.getElementById("dm_title").textContent = t.title;
+  document.getElementById("dm_nature").textContent = t.nature || (t.biddable?"投标机会":"结果参考");
+  document.getElementById("dm_status_badge").className = "st-badge st-"+(t.status||"pending");
+  document.getElementById("dm_status_badge").textContent = STATUS[t.status]||t.status;
+  document.getElementById("dm_dept").textContent = t.dept||"—";
+  document.getElementById("dm_assign").textContent = [t.owner_name?`主责 ${t.owner_name}`:"", t.leader_name?`分管 ${t.leader_name}`:""].filter(Boolean).join(" ｜ ") || "未指派";
+  // ---- F14 负责人操作：认领为主负责人 / 转派 ----
+  const ownerActs = document.getElementById("dm_owner_actions");
+  ownerActs.innerHTML = "";
+  if(canClaim(t)) ownerActs.innerHTML += `<button class="btn btn-blue dm-claim" style="padding:4px 10px;font-size:12px">✅ 认领为主负责人</button>`;
+  if(canTransfer(t)) ownerActs.innerHTML += `<button class="btn transfer-btn dm-transfer" style="padding:4px 10px;font-size:12px">↔️ 转派</button>`;
+  const claimBtn = ownerActs.querySelector(".dm-claim");
+  if(claimBtn) claimBtn.onclick = ()=> claimTask(id);
+  const transferBtn = ownerActs.querySelector(".dm-transfer");
+  if(transferBtn) transferBtn.onclick = ()=> openTransfer(id);
+  document.getElementById("dm_buyer").textContent = t.buyer||"—";
+  document.getElementById("dm_budget").textContent = t.budget_val ? fmt(t.budget_val) : (t.budget_raw||"—");
+  document.getElementById("dm_deadline").innerHTML = (()=>{
+    if(!t.deadline) return "未披露";
+    const dl = t.days_left;
+    const urgent = typeof dl === "number" && dl >= 0 && dl <= 3;
+    const tag = dl === 0 ? "今天截止" : `${dl} 天后截止`;
+    return urgent
+      ? `<b style="color:var(--red)">${esc(t.deadline)}</b> <span style="color:var(--red);font-weight:700">⏰ ${tag}</span>`
+      : esc(t.deadline);
+  })();
+  document.getElementById("dm_pub").textContent = t.pub_date||"—";
+  document.getElementById("dm_sub").textContent = t.sub||"—";
+  document.getElementById("dm_qual").textContent = t.qual||"无";
+  document.getElementById("dm_remark").textContent = t.remark||"无";
+  const urlEl = document.getElementById("dm_url");
+  if(t.url){ urlEl.style.display = "inline-block"; urlEl.href = t.url; }
+  else { urlEl.style.display = "none"; }
+  const stSel = document.getElementById("dm_status");
+  stSel.innerHTML = Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("");
+  const prog = (t.progress||[]).map(p=>`<div class="fitem"><span class="who">${esc(p.name||"匿名")}</span><span class="ts">${esc(p.ts)}</span><br>${esc(p.content)}</div>`).join("")
+    || '<div style="color:#9ca3af;font-size:12px">暂无进展反馈</div>';
+  document.getElementById("dm_progress").innerHTML = prog;
+  return true;
+}
+function openDetail(id){
+  if(!fillDetail(id)){ alert("未找到该机会（可能已被删除）"); return; }
+  document.getElementById("detailModal").style.display = "flex";
+  exitEditMode();
+  history.replaceState(null, "", location.pathname + "?task=" + encodeURIComponent(id));
+}
+
+// ---- 编辑机会 ----
+function enterEditMode(){
+  const t = allTasks.find(x=>x.id===detailId);
+  if(!t) return;
+  document.getElementById("de_title").value = t.title||"";
+  document.getElementById("de_dept").value = t.dept||DEPTS[0];
+  document.getElementById("de_nature").value = t.nature||(t.biddable?"投标机会":"结果参考");
+  document.getElementById("de_sub").value = t.sub||"";
+  let budgetStr = t.budget_raw || (t.budget_val!=null ? String(t.budget_val) : "");
+  if(budgetStr && /^[\d.]+/.test(budgetStr)) budgetStr = budgetStr.replace(/^([\d.]+).*$/, "$1");
+  document.getElementById("de_budget").value = budgetStr;
+  document.getElementById("de_deadline").value = t.deadline||"";
+  document.getElementById("de_buyer").value = t.buyer||"";
+  document.getElementById("de_url").value = t.url||"";
+  document.getElementById("de_qual").value = t.qual||"";
+  document.getElementById("de_remark").value = t.remark||"";
+  document.getElementById("de_err").textContent = "";
+  document.getElementById("dm_view").style.display = "none";
+  document.getElementById("dm_edit").style.display = "block";
+}
+function exitEditMode(){
+  document.getElementById("dm_view").style.display = "block";
+  document.getElementById("dm_edit").style.display = "none";
+  document.getElementById("de_err").textContent = "";
+}
+async function saveEdit(){
+  const err = document.getElementById("de_err"); err.textContent = "";
+  const title = document.getElementById("de_title").value.trim();
+  if(title.length < 4){ err.textContent = "项目标题至少 4 个字"; return; }
+  const budgetRaw = document.getElementById("de_budget").value.trim();
+  const payload = {
+    title,
+    dept: document.getElementById("de_dept").value,
+    nature: document.getElementById("de_nature").value,
+    sub: document.getElementById("de_sub").value.trim(),
+    budget_raw: budgetRaw ? (/^[\d.]+$/.test(budgetRaw) ? budgetRaw + " 万元" : budgetRaw) : "",
+    deadline: document.getElementById("de_deadline").value.trim(),
+    buyer: document.getElementById("de_buyer").value.trim(),
+    url: document.getElementById("de_url").value.trim(),
+    qual: document.getElementById("de_qual").value.trim(),
+    remark: document.getElementById("de_remark").value.trim()
+  };
+  try{
+    await api(`/api/tasks/${detailId}`, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+    exitEditMode();
+    await load();
+    if(fillDetail(detailId)) alert("✅ 修改已保存");
+  }catch(e){ err.textContent = e.message; }
+}
+
+function closeDetail(){
+  document.getElementById("detailModal").style.display = "none";
+  detailId = null;
+  if(location.search.indexOf("task=") !== -1) history.replaceState(null, "", location.pathname);
+}
+
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function load(){
+  const data = await api("/api/tasks");
+  allTasks = data.tasks;
+  renderStats();
+  renderTabs();
+  renderCards();
+  if(highlightId){
+    const el = document.querySelector(`[data-card="${highlightId}"]`);
+    if(el){ el.classList.add("flash-new"); el.scrollIntoView({behavior:"smooth", block:"center"}); }
+    highlightId = null;
+  }
+}
+
+initFilterbar();
+init();
+</script>
+</body>
+</html>

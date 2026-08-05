@@ -1,0 +1,13 @@
+{# src/yundian/templates/report_text.md.j2 #}
+📋 云滇业务机会日报（{{ report.date }}）
+关键词：{{ report.keywords | join('、') }}
+共 {{ report.total }} 条新机会
+{% for item in report.items %}
+
+{{ loop.index }}. {{ item.title }}
+   来源：{{ item.source }} | 发布：{{ item.publish_date.strftime('%Y-%m-%d') if item.publish_date else '未知' }}
+   {% if item.buyer %}采购单位：{{ item.buyer }}
+   {% endif %}{{ item.url }}
+{% endfor %}
+
+— 由云滇业务机会跟踪系统自动生成

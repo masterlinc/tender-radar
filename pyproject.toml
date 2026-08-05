@@ -1,0 +1,30 @@
+[project]
+name = "yundian-tracker"
+version = "0.5.4"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "APScheduler>=3.10",
+    "Jinja2>=3.1",
+    "PyYAML>=6.0",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+# wcferry 仅在个人微信联调环境（Windows + PC 微信）需要
+wechat = ["wcferry>=0.3.0"]
+dev = ["pytest>=8.0"]
+# webapp 多人在线跟进看板
+webapp = ["flask>=3.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,37 @@
+name: Regression & Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,webapp]"
+
+      - name: Run full regression (docs/REGRESSION.md, R-01..R-96+)
+        run: python -m pytest tests/ -q
+
+      - name: Regression gate
+        run: |
+          python -m pytest tests/ -q --tb=no 2>&1 | tee /tmp/pytest.log
+          if grep -qE "[1-9][0-9]* failed|skipped" /tmp/pytest.log; then
+            echo "❌ 回归未达标：存在 failed 或 skipped，按 docs/REGRESSION.md 准入标准阻断"
+            exit 1
+          fi
+          echo "✅ 回归通过：0 failed 0 skipped"

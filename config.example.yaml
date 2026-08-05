@@ -1,0 +1,32 @@
+delivery:
+  type: wcferry        # console | wecom_webhook | wcferry（个人微信 hook，需 Windows 真机）
+  group: "云滇业务交流群"
+# 自动跟踪关键词：组合关键词内部以空格分隔表示 AND（如 "云南 税务局" 需同时命中）
+keywords:
+  - "云南 税务局"
+  - "云南 农业农村厅"
+  - "云南 财政厅"
+  - "云南 体育"
+  - "云南 教育厅"
+  - "云南 培训"
+  - "云南 信息化"
+keyword_mode: any      # any: 任一组合命中即保留; all: 全部组合命中
+crawlers:
+  ccgp: {enabled: true, pages: 2}
+  # cebpub 会向阿里云 WAF 发起无效请求（默认关闭）；需住宅 IP/浏览器环境联调校准后可开启
+  cebpub: {enabled: false, pages: 2}
+  yngp: {enabled: false, pages: 2}
+wecom:
+  webhook_url: ""      # 也可用环境变量 WECOM_WEBHOOK_URL
+wcferry:
+  host: "127.0.0.1"
+  port: 10086
+obsidian:
+  vault_path: "/your/obsidian/vault/path"   # ✅ 已确认
+  section: "03-业务与项目/云滇运营管理专区"
+  auto_write: true     # 每日日报自动写入 Obsidian（明细卡 + 汇总日报卡）
+feedback:
+  followup_patterns: ["跟进", "关注", "值得", "联系", "报名", "去看看"]
+  llm_enhance: false
+schedule:
+  time: "08:30"

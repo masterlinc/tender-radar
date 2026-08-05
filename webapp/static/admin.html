@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用户管理 · 云滇业务机会跟进看板</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f5f6f8;color:#1f2937}
+header{background:linear-gradient(100deg,#0B1F33 0%,#004A8A 60%,#0060B0 100%);border-top:3px solid #FF9900;color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:16px;display:flex;align-items:center;gap:10px}
+header h1::before{content:'';width:12px;height:20px;background:linear-gradient(180deg,#FF9900,#0060B0);border-radius:4px;display:inline-block}
+header .right{display:flex;gap:12px;align-items:center;font-size:13px}
+.wrap{max-width:960px;margin:0 auto;padding:24px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:20px;margin-bottom:16px}
+.card h2{font-size:15px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+.grid label{display:block;font-size:12px;font-weight:600;color:#6b7280;margin-bottom:4px}
+.grid input,.grid select{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px}
+.btn{padding:9px 18px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+.btn-blue{background:#0060B0;color:#fff}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-gray{background:#6b7280;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #f3f4f6}
+th{color:#6b7280;font-weight:600}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px}
+.badge.admin{background:#ede9fe;color:#5b21b6}
+.badge.chairman{background:#fef3c7;color:#92400e}
+.badge.general_manager{background:#dbeafe;color:#1e40af}
+.badge.vice_general_manager{background:#e0e7ff;color:#3730a3}
+.badge.dept_head{background:#d1fae5;color:#065f46}
+.badge.member{background:#f3f4f6;color:#374151}
+.role-sel{padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;background:#fff;color:#1f2937;max-width:150px}
+.badge.off{background:#fee2e2;color:#991b1b}
+.badge.on{background:#d1fae5;color:#065f46}
+.err{color:#dc2626;font-size:13px;min-height:18px;margin-top:8px}
+.back{color:#9ca3af;text-decoration:none;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>👥 用户管理 · 云滇业务机会跟进看板</h1>
+  <div class="right"><span id="who"></span><a class="back" href="/">← 返回看板</a></div>
+</header>
+<div class="wrap">
+  <div class="card">
+    <h2>⚙️ 系统配置管理 <span style="font-weight:400;font-size:12px;color:#6b7280">（搜索调度 / 数据源 / 关键词）</span></h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div><label>搜索频率（每日 HH:MM）</label><input id="cfg_time" placeholder="08:30"></div>
+      <div><label>关键词匹配模式</label>
+        <select id="cfg_mode">
+          <option value="any">any：任一组合命中即保留</option>
+          <option value="all">all：全部组合命中</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:#6b7280">数据源开关</div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="crawler_ccgp"> ccgp（中国政府采购网）</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="crawler_cebpub"> cebpub（招标投标公共服务平台）</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="crawler_yngp"> yngp（云南省政府采购网）</label>
+    </div>
+    <div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:#6b7280">跟踪关键词（每行一个，或用逗号分隔）</div>
+    <textarea id="cfg_keywords" rows="5" style="width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;font-family:inherit;resize:vertical" placeholder="云南 税务局&#10;云南 教育厅"></textarea>
+    <div class="err" id="cfg_err"></div>
+    <div style="margin-top:10px;display:flex;gap:10px">
+      <button class="btn btn-blue" id="cfg_save">保存配置</button>
+      <button class="btn" id="cfg_reload" style="background:#f3f4f6;color:#374151">重新读取</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>新增账号</h2>
+    <div class="grid">
+      <div><label>用户名</label><input id="f_username"></div>
+      <div><label>密码</label><input id="f_password"></div>
+      <div><label>姓名/昵称</label><input id="f_name"></div>
+      <div><label>所属事业部</label>
+        <select id="f_dept">
+          <option value="信息化事业部">信息化事业部</option>
+          <option value="培训事业部">培训事业部</option>
+          <option value="教育研究院">教育研究院</option>
+          <option value="国际交流">国际交流</option>
+          <option value="品牌文化">品牌文化</option>
+          <option value="招生就业与产教融合">招生就业与产教融合</option>
+          <option value="综合">综合</option>
+        </select>
+      </div>
+      <div><label>角色</label>
+        <select id="f_role">
+          <option value="admin">系统管理员 · 总管家（系统运维）</option>
+          <option value="chairman">董事长 · 掌舵人（战略决策）</option>
+          <option value="general_manager">总经理 · 总指挥（经营管理）</option>
+          <option value="vice_general_manager">副总经理 · 副指挥（经营协管）</option>
+          <option value="dept_head">事业部负责人 · 营长（业务运营）</option>
+          <option value="member" selected>员工 · 队员（业务执行）</option>
+        </select>
+      </div>
+      <div><button class="btn btn-blue" id="btn_add">创建账号</button></div>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="card">
+    <h2>账号列表</h2>
+    <table>
+      <thead><tr><th>用户名</th><th>姓名</th><th>事业部</th><th>角色</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const DEPTS = ["信息化事业部","培训事业部","教育研究院","国际交流","品牌文化","招生就业与产教融合","综合"];
+const ROLE_META = {
+  admin:{label:"系统管理员",alias:"总管家",job:"系统运维"},
+  chairman:{label:"董事长",alias:"掌舵人",job:"战略决策"},
+  general_manager:{label:"总经理",alias:"总指挥",job:"经营管理"},
+  vice_general_manager:{label:"副总经理",alias:"副指挥",job:"经营协管"},
+  dept_head:{label:"事业部负责人",alias:"营长",job:"业务运营"},
+  member:{label:"员工",alias:"队员",job:"业务执行"}
+};
+const ROLE_LABELS = {
+  admin:"系统管理员",
+  chairman:"董事长",
+  general_manager:"总经理",
+  vice_general_manager:"副总经理",
+  dept_head:"事业部负责人",
+  member:"员工"
+};
+async function api(path, opts={}){
+  const res = await fetch(path, opts);
+  if(res.status===401){ location.href="/login"; throw new Error("未登录"); }
+  if(res.status===403){ alert("无权限"); throw new Error("无权限"); }
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.error||"请求失败");
+  return data;
+}
+async function loadMe(){
+  try{
+    const d = await api("/api/me");
+    const u = d.user;
+    document.getElementById("who").textContent = `${u.display_name||u.username}（${u.role_label||ROLE_LABELS[u.role]||u.role}）`;
+    if(u.role!=="admin") location.href="/";
+  }catch(e){}
+}
+async function loadUsers(){
+  const d = await api("/api/users");
+  const tb = document.getElementById("tbody");
+  tb.innerHTML = d.users.map(u=>{
+    const isBuiltin = u.username==="admin";
+    const roleCell = isBuiltin
+      ? `<span class="badge admin">${ROLE_LABELS[u.role]||u.role} · ${ROLE_META[u.role]?.alias||""}（${ROLE_META[u.role]?.job||""}）</span>`
+      : `<select class="role-sel" data-id="${u.id}" data-role="${esc(u.role)}">${Object.entries(ROLE_LABELS).map(([k,v])=>`<option value="${k}" ${u.role===k?"selected":""}>${v}</option>`).join("")}</select>`;
+    return `<tr>
+      <td>${esc(u.username)}</td>
+      <td>${esc(u.display_name||"—")}</td>
+      <td>${esc(u.dept||"—")}</td>
+      <td>${roleCell}</td>
+      <td><span class="badge ${u.active?"on":"off"}">${u.active?"启用":"停用"}</span></td>
+      <td>${esc(u.created_at)}</td>
+      <td>${isBuiltin?"—":`<button class="btn btn-sm ${u.active?"btn-gray":"btn-blue"}" data-id="${u.id}" data-act="${u.active?0:1}">${u.active?"停用":"启用"}</button>`}</td>
+    </tr>`;
+  }).join("");
+  tb.querySelectorAll("button[data-id]").forEach(b=> b.onclick = async ()=>{
+    try{ await api(`/api/users/${b.dataset.id}/toggle`, {method:"POST"}); loadUsers(); }
+    catch(e){ alert(e.message); }
+  });
+  tb.querySelectorAll(".role-sel").forEach(sel=> sel.onchange = async ()=>{
+    const old = sel.dataset.role;
+    if(sel.value===old) return;
+    try{
+      await api(`/api/users/${sel.dataset.id}`, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({role: sel.value})});
+      sel.dataset.role = sel.value;
+      loadUsers();
+    }catch(e){
+      sel.value = old;
+      alert(e.message);
+    }
+  });
+}
+document.getElementById("btn_add").onclick = async ()=>{
+  const err = document.getElementById("err"); err.textContent="";
+  try{
+    await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({username: document.getElementById("f_username").value.trim(),
+        password: document.getElementById("f_password").value,
+        display_name: document.getElementById("f_name").value.trim(),
+        dept: document.getElementById("f_dept").value,
+        role: document.getElementById("f_role").value})});
+    document.getElementById("f_username").value=""; document.getElementById("f_password").value=""; document.getElementById("f_name").value="";
+    loadUsers();
+  }catch(e){ err.textContent = e.message; }
+};
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+// ---- 系统配置管理 ----
+const CRAWLER_KEYS = ["ccgp", "cebpub", "yngp"];
+function applyConfig(c){
+  document.getElementById("cfg_time").value = (c.schedule||{}).time || "08:30";
+  const cr = c.crawlers || {};
+  CRAWLER_KEYS.forEach(k=>{
+    const v = cr[k];
+    const enabled = v===true || (v && typeof v==="object" && v.enabled!==false);
+    const el = document.getElementById("crawler_"+k);
+    if(el) el.checked = enabled;
+  });
+  document.getElementById("cfg_keywords").value = (c.keywords||[]).join("\n");
+  document.getElementById("cfg_mode").value = c.keyword_mode==="all" ? "all" : "any";
+}
+async function loadConfig(){
+  const d = await api("/api/admin/config");
+  applyConfig(d.config);
+}
+document.getElementById("cfg_save").onclick = async ()=>{
+  const err = document.getElementById("cfg_err"); err.textContent = "";
+  const keywords = document.getElementById("cfg_keywords").value.split(/[\n,]/).map(s=>s.trim()).filter(Boolean);
+  if(!keywords.length){ err.textContent = "关键词至少填写 1 个（每行一个或用逗号分隔）"; return; }
+  const payload = {
+    schedule_time: document.getElementById("cfg_time").value.trim(),
+    crawlers: Object.fromEntries(CRAWLER_KEYS.map(k=>[k, document.getElementById("crawler_"+k).checked])),
+    keywords,
+    keyword_mode: document.getElementById("cfg_mode").value
+  };
+  try{
+    const d = await api("/api/admin/config", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+    applyConfig(d.config);
+    alert("✅ 配置已保存");
+  }catch(e){ err.textContent = e.message; }
+};
+document.getElementById("cfg_reload").onclick = async ()=>{
+  try{ await loadConfig(); alert("✅ 已读取最新配置"); }
+  catch(e){ alert(e.message); }
+};
+loadMe(); loadUsers(); loadConfig();
+</script>
+</body>
+</html>
