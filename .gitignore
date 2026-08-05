@@ -12,3 +12,6 @@ webapp/data/public_url.txt
 
 # 内部交接/上下文（不入公开库）
 .context/
+
+# 内部实施计划（不入公开库）
+docs/plans/
