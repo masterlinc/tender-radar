@@ -1,15 +1,15 @@
 delivery:
   type: wcferry        # console | wecom_webhook | wcferry（个人微信 hook，需 Windows 真机）
-  group: "云滇业务交流群"
-# 自动跟踪关键词：组合关键词内部以空格分隔表示 AND（如 "云南 税务局" 需同时命中）
+  group: "目标地区业务交流群"
+# 自动跟踪关键词：组合关键词内部以空格分隔表示 AND（如 "税务局 培训" 需同时命中）；可按任意地区/部门配置
 keywords:
-  - "云南 税务局"
-  - "云南 农业农村厅"
-  - "云南 财政厅"
-  - "云南 体育"
-  - "云南 教育厅"
-  - "云南 培训"
-  - "云南 信息化"
+  - "税务局 培训"
+  - "教育厅 信息化"
+  - "财政局 采购"
+  - "卫健委 培训"
+  - "交通运输局 信息化"
+  - "医院 医疗设备"
+  - "应急管理局 招标"
 keyword_mode: any      # any: 任一组合命中即保留; all: 全部组合命中
 crawlers:
   ccgp: {enabled: true, pages: 2}
@@ -23,7 +23,7 @@ wcferry:
   port: 10086
 obsidian:
   vault_path: "/your/obsidian/vault/path"   # ✅ 已确认
-  section: "03-业务与项目/云滇运营管理专区"
+  section: "03-业务与项目/运营管理专区"
   auto_write: true     # 每日日报自动写入 Obsidian（明细卡 + 汇总日报卡）
 feedback:
   followup_patterns: ["跟进", "关注", "值得", "联系", "报名", "去看看"]

@@ -40,7 +40,7 @@
 | R-05 | test_filter.py::test_any_mode_matches_any_keyword | 关键词 any 模式：命中任一即通过 | P0 |
 | R-06 | test_filter.py::test_all_mode_requires_all_keywords | all 模式：需命中全部关键词 | P0 |
 | R-07 | test_filter.py::test_empty_keywords_keeps_everything | 空关键词放行全部条目 | P1 |
-| R-08 | test_filter.py::test_compound_keyword_spaces_mean_and | 复合关键词空格=AND（"云南 税务局"） | P0 |
+| R-08 | test_filter.py::test_compound_keyword_spaces_mean_and | 复合关键词空格=AND（"税务局 培训"） | P0 |
 | R-09 | test_filter.py::test_compound_keyword_any_group_wins | 多组复合词任一组合命中即通过 | P0 |
 | R-10 | test_filter.py::test_compound_keyword_all_mode | 多组复合词 all 模式需全部组合命中 | P1 |
 | R-11 | test_dedupe.py::test_filter_new_then_mark_seen | filter_new→mark_seen 后再次过滤全部去重 | P0 |
@@ -60,7 +60,7 @@
 | R-20 | test_ccgp.py::test_crawler_search_url_contains_keyword | ccgp 搜索 URL 含 kw 关键词与 page_index | P1 |
 | R-21 | test_cebpub.py::test_parse_cebpub_listing | 中国招标投标公共服务平台列表解析 | P0 |
 | R-22 | test_cebpub.py::test_parse_cebpub_skips_items_without_link | 无链接条目跳过（返回空列表） | P0 |
-| R-23 | test_yngp.py::test_parse_yngp_listing | 云南政府采购网列表解析（返回 list） | P1 |
+| R-23 | test_yngp.py::test_parse_yngp_listing | 目标地区政府采购网列表解析（返回 list） | P1 |
 
 ### 模块 C｜流程集成（14 例）
 
