@@ -8,7 +8,7 @@
 - [ ] 真实抓取中国政府采购网，确认选择器与 fixture 一致，否则更新 `LIST_SELECTOR` 并刷新 fixture
 - [ ] 真实抓取中国招标投标公共服务平台，校准 `cebpub.py`
 - [ ] 配置 `config.yaml` 关键词与 `keyword_mode`
-- [ ] 配置 Obsidian `vault_path`，确认「云滇运营管理专区」目录可写（2026-08-04 已迁移并验证可写）
+- [ ] 配置 Obsidian `vault_path`，确认「运营管理专区」目录可写（2026-08-04 已迁移并验证可写）
 - [ ] `--now` 手动跑一次，群内收到日报
 - [ ] wcferry 模式：小号登录，确认群消息能监听、反馈能写入 Obsidian
 - [ ] 定时任务连续运行 3 天，检查去重与报告格式

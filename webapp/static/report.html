@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>业务机会周会报表 · 云滇</title>
+<title>业务机会周会报表 · 标讯雷达</title>
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;--blue:#2563eb}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -420,7 +420,7 @@ function buildTalk(d){
   const k = d.kpi;
   const bidMode = cfg.nature!=="ref";
   const L = [];
-  L.push("【云滇业务周会 · 汇报摘要】");
+  L.push("【标讯雷达业务周会 · 汇报摘要】");
   L.push(`（${d.generated}，报表性质：${natureLabel()}，统计周期：${periodLabel()}）`);
   L.push("");
   L.push("各位领导、各位同事，本周业务机会整体情况汇报如下：");
@@ -546,7 +546,7 @@ function buildCardsText(d){
   const k = d.kpi;
   const bidMode = cfg.nature!=="ref";
   const L = [];
-  L.push(`【云滇周会摘要 · 数据卡片】${d.generated}`);
+  L.push(`【标讯雷达周会摘要 · 数据卡片】${d.generated}`);
   L.push("");
   if(bidMode){
     L.push(`可投标机会：${k.bid_count} 个${cfg.f_budget?` ｜ 预算合计：${fmt(k.budget_total)}`:""}`);
@@ -580,7 +580,7 @@ function buildMarkdown(d){
   const k = d.kpi;
   const bidMode = cfg.nature!=="ref";
   const lines = [];
-  lines.push("# 云滇业务机会周会报表摘要");
+  lines.push("# 标讯雷达业务机会周会报表摘要");
   lines.push(`生成时间：${d.generated} ｜ 报表性质：${natureLabel()} ｜ 统计周期：${periodLabel()}`);
   lines.push("");
   lines.push("## 一、总览（KPI）");
@@ -685,7 +685,7 @@ function exportSummary(){
   if(!text){ toast("暂无摘要内容"); return; }
   const ext = view==="talk" ? "txt" : "md";
   const tag = view==="talk" ? "汇报话术" : view==="cards" ? "数据卡片" : "摘要";
-  const name = `云滇业务周会_${tag}_${new Date().toISOString().slice(0,10)}.${ext}`;
+  const name = `标讯雷达业务周会_${tag}_${new Date().toISOString().slice(0,10)}.${ext}`;
   const blob = new Blob(["\ufeff"+text], {type: ext==="md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name;

@@ -1,16 +1,16 @@
-# Yundian Business Opportunity Tracker
+# TenderRadar Business Opportunity Tracker
 
 > Crawl training & informatization business opportunities from Yunnan provincial departments (Taxation / Agriculture & Rural Affairs / Finance / Sports / Education) → assign to business units → collaborate on an online board → review in weekly meetings → persist progress into Obsidian.
-> An opportunity tracker for education-tech companies: public tender information as the core data source, supporting the "collect → assign → follow up → review" loop.
+> An opportunity tracker for individuals and teams: public tender information as the core data source, supporting the "collect → assign → follow up → review" loop.
 
-**Brand identity**: Yundian tech blue `#0060B0` + accent orange `#FF9900` (Yundian brand visual system).
+**Brand identity**: TenderRadar tech blue `#0060B0` + accent orange `#FF9900` (TenderRadar brand visual system).
 
 ## ✨ Features
 
 - **Tender crawling**: keyword combinations (e.g. `云南 税务局`, `云南 培训`, space = AND) crawl China Government Procurement Network (ccgp) daily; parses title/date/buyer/link
 - **Filter & dedupe**: compound keyword matching + SQLite fingerprint dedupe (no cross-day duplicates)
 - **Daily report**: aggregates new opportunities; can auto-push to WeChat group (wcferry, needs Windows real-device integration)
-- **Obsidian persistence**: reports & board feedback auto-written to "Yundian Operation Management Zone" (detail cards + daily summary + follow-up cards)
+- **Obsidian persistence**: reports & board feedback auto-written to "Operation Management Zone" (detail cards + daily summary + follow-up cards)
 - **Online board** (webapp):
   - Task cards: title (clickable ccgp link), budget, deadline, qualification requirements, buyer, winning vendor
   - Status flow: Pending → Evaluating → Registered → Bid → Won / Abandoned
@@ -41,7 +41,7 @@
 └──────┬───────────────────────────────────────┬───────┘
        │                                        │
        ▼                                        ▼
-  Obsidian Yundian Zone                 Public entry (Cloudflare Tunnel)
+  Obsidian Operation Management Zone    Public entry (Cloudflare Tunnel)
   (detail+summary+follow-up cards)        https://*.trycloudflare.com
 ```
 
@@ -52,7 +52,7 @@
 
 ```bash
 git clone <repo-url>
-cd yundian-opportunity-tracker
+cd tenderradar-opportunity-tracker
 cp config.example.yaml config.yaml     # fill in your Obsidian vault path, etc.
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,webapp]"

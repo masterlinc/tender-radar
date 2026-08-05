@@ -1,4 +1,4 @@
-# 云滇业务机会跟踪系统 Implementation Plan
+# TenderRadar · 标讯雷达 Implementation Plan
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
@@ -1170,7 +1170,7 @@ Expected: FAIL（`ModuleNotFoundError`）
 
 ```jinja2
 {# src/yundian/templates/report_text.md.j2 #}
-📋 云滇业务机会日报（{{ report.date }}）
+📋 标讯雷达业务机会日报（{{ report.date }}）
 关键词：{{ report.keywords | join('、') }}
 共 {{ report.total }} 条新机会
 {% for item in report.items %}
@@ -1181,7 +1181,7 @@ Expected: FAIL（`ModuleNotFoundError`）
    {% endif %}{{ item.url }}
 {% endfor %}
 
-— 由云滇业务机会跟踪系统自动生成
+— 由 TenderRadar 自动生成
 ```
 
 ```python
@@ -2153,7 +2153,7 @@ git commit --trailer "Made-with: Proma" -m "feat: daily scheduler and main flow"
 
 ```markdown
 <!-- README.md -->
-# 云滇业务机会跟踪系统
+# TenderRadar · 标讯雷达
 
 根据关键词每日爬取国内招标公告 → 生成日报 → 推送到微信群 → 收集群反馈 → 值得跟进的项目自动写入 Obsidian「云滇运营管理专区」。
 

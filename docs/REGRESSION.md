@@ -1,4 +1,4 @@
-# 云滇业务机会跟踪系统 — 回归测试规范（REGRESSION.md）
+# TenderRadar · 标讯雷达 — 回归测试规范（REGRESSION.md）
 
 > 版本基线：v0.5.0（111 passed）｜ 更新日期：2026-08-05
 > 适用范围：核心库逻辑 / 爬虫解析 / 流程集成 / webapp API / 角色与权限 / 部门隔离

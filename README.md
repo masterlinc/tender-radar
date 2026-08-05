@@ -1,18 +1,18 @@
-# 云滇业务机会跟踪系统
+# TenderRadar · 标讯雷达
 
 > 🌐 **Language**: [中文](README.md) · [English](README.en.md)
 
 > 抓取云南省各部门（税务/农业农村/财政/体育/教育）的培训与信息化业务机会 → 按业务部门分配 → 在线看板协作跟进 → 周会报表 Review → 进展沉淀 Obsidian。
-> 面向教育科技企业的业务机会跟踪：以公开招标信息为核心数据源，支撑「搜集 → 分配 → 跟进 → 复盘」闭环。
+> 面向个人与团队的业务机会跟踪：以公开招标信息为核心数据源，支撑「搜集 → 分配 → 跟进 → 复盘」闭环。
 
-**品牌视觉**：云滇科技蓝 `#0060B0` + 强调橙 `#FF9900`（云滇品牌视觉体系）。
+**品牌视觉**：标讯雷达蓝 `#0060B0` + 强调橙 `#FF9900`（标讯雷达品牌视觉体系）。
 
 ## ✨ 功能特性
 
 - **招标信息搜集**：关键词组合（`云南 税务局`、`云南 培训` 等，空格=AND）每日爬取中国政府采购网，解析标题/日期/采购单位/链接
 - **过滤去重**：组合关键词匹配 + SQLite 指纹去重（跨天不重复）
 - **日报生成**：每日汇总新机会，可自动推送微信群（wcferry，需 Windows 真机联调）
-- **Obsidian 沉淀**：日报/看板反馈自动写入「云滇运营管理专区」（明细卡 + 汇总日报卡 + 跟进卡片）
+- **Obsidian 沉淀**：日报/看板反馈自动写入「运营管理专区」（明细卡 + 汇总日报卡 + 跟进卡片）
 - **在线看板**（webapp）：
   - 任务卡片：标题（ccgp 原文热链接）、预算、截止、资格要求、采购单位、中标方
   - 状态流转：待跟进 → 评估中 → 已报名 → 已投标 → 已中标/已放弃
@@ -41,7 +41,7 @@
 └──────┬───────────────────────────────────────┬───────┘
        │                                        │
        ▼                                        ▼
-  Obsidian 云滇运营管理专区              公网入口（Cloudflare Tunnel）
+  Obsidian 运营管理专区                  公网入口（Cloudflare Tunnel）
   （明细卡+汇总日报卡+跟进卡）             https://*.trycloudflare.com
 ```
 
@@ -52,7 +52,7 @@
 
 ```bash
 git clone <repo-url>
-cd yundian-opportunity-tracker
+cd tenderradar-opportunity-tracker
 cp config.example.yaml config.yaml     # 填写你的 Obsidian vault 路径等
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,webapp]"
