@@ -7,6 +7,35 @@
 
 **品牌视觉**：标讯雷达蓝 `#0060B0` + 强调橙 `#FF9900`（标讯雷达品牌视觉体系）。
 
+## 🚩 当前主线：R1 商用版（`r1/`）
+
+仓库里有两套实现：
+
+| | `r1/`（主线，线上跑的就是它） | `src/` + `webapp/`（早期单机版） |
+|---|---|---|
+| 定位 | 多人协作、按部门隔离的商用版 | 个人/小团队的本地看板 |
+| 数据模型 | 29 张表，48 条 REST 路由 | 单表任务 + 反馈 |
+| 角色 | 管理员 / 主管 / 销售，部门级权限 | admin / member |
+| 关键能力 | 今天页三件事、项目池认领、存线索（语音+AI 识别预览→确认落库）、客户档案与合并、回访计划、周报导出、审计与撤销 | 任务卡流转、日报、Obsidian 沉淀 |
+| 测试 | `pytest tests/r1` → 216 passed | `pytest tests` |
+
+线上形态（零服务器费用）：
+
+```
+浏览器 ──HTTPS──▶ Cloudflare Worker（自有域名，免费）
+                        │ 反代并剥离 sec-fetch-* / content-disposition
+                        ▼
+              CloudBase 事件型云函数（Python3.9 + Flask）
+                        │ 每个请求前按 ETag 同步
+                        ▼
+              对象存储 COS ── radar/radar.db（SQLite 单文件数据库）
+                            └ radar/snapshots/（日/月/手工/覆盖现场快照）
+```
+
+- 数据库：**SQLite**（29 张表），真身在对象存储，热副本在函数实例 `/tmp`；每天自动留一份快照，保留 14 天，每月 1 号另留月度档，写入前检测并发覆盖并把现场另存到 `snapshots/conflict/`。
+- 自检与回滚：`GET /_health` 看表数/条数/当日快照；`bash deploy/cloudbase/tools/restore.sh` 一键回滚到任一快照。
+- 部署说明见 `deploy/cloudbase/README.md` 与 `deploy/cloudflare/README.md`。
+
 ## ✨ 功能特性
 
 - **招标信息搜集**：关键词组合（`税务局 培训`、`教育厅 信息化` 等，空格=AND；可按任意地区/部门配置）每日爬取中国政府采购网，解析标题/日期/采购单位/链接
