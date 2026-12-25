@@ -282,7 +282,14 @@ function applySession(me) {
     pick.value = S.dept;
   } else { pick.hidden = true; }
   const teamBtn = document.querySelector('nav button[data-view="team"]');
-  if (teamBtn) teamBtn.hidden = !S.caps.manageMembers;
+  // 账号管理员管人；部门主管也能看本部门并分派协作（只是不能邀请新账号）
+  const isMgr = Object.values(S.caps.depts || {}).some(ds => ds.includes("manager"));
+  if (teamBtn) teamBtn.hidden = !(S.caps.manageMembers || isMgr);
+  $("t-invite").hidden = !S.caps.manageMembers;
+  $("t-login").hidden = !S.caps.manageMembers;
+  $("t-display").hidden = !S.caps.manageMembers;
+  $("t-preset").hidden = !S.caps.manageMembers;
+  $("t-dept").hidden = !S.caps.manageMembers;
   $("w-export").hidden = !((writes.length) || S.caps.adminAll);
   const primary = (S.scopes[0] && S.scopes[0].duty) || S.user.role;
   $("who").textContent = S.user.display + " · " + (DUTY[primary] || primary);
@@ -649,7 +656,9 @@ function scopeLabel(x) {
 
 async function loadTeam() {
   const box = $("t-members"), reqBox = $("t-requests");
-  $("team-hint").textContent = S.caps.manageOwner ? "你是企业所有者：可授予经营查看与账号管理员" : "高权限（经营查看/账号管理员）需企业所有者授予";
+  $("team-hint").textContent = S.caps.manageOwner ? "你是企业所有者：可授予经营查看与账号管理员"
+    : S.caps.manageMembers ? "高权限（经营查看/账号管理员）需企业所有者授予"
+    : "你是部门主管：可给本部门成员分派职责、给项目临时协作；邀请账号由管理员发起";
   const deptSel = $("t-dept");
   if (!deptSel.options.length) {
     deptSel.innerHTML = (S.departments || []).map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");

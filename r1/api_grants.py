@@ -260,8 +260,15 @@ def list_requests():
     with g.db.read() as conn:
         cond, args = ["status=?"], [status]
         if not policy.is_owner() and not g.policy["can"]["adminAll"]:
-            cond.append("requested_by=?")
-            args.append(g.member["id"])
+            # 主管可看自己管理范围内成员的申请，其他人只看自己发起的
+            managed = [d for d, ds in g.policy["depts"].items() if "manager" in ds]
+            if managed:
+                cond.append("(requested_by=? OR subject_id IN (SELECT id FROM member WHERE dept_id IN ("
+                            + ",".join("?" * len(managed)) + ")))")
+                args.extend([g.member["id"], *managed])
+            else:
+                cond.append("requested_by=?")
+                args.append(g.member["id"])
         rows = conn.execute(
             f"SELECT * FROM access_request WHERE {' AND '.join(cond)} ORDER BY created_at DESC LIMIT ?",
             (*args, limit)).fetchall()
