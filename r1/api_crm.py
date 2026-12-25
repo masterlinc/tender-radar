@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from flask import Blueprint, g, jsonify, request
 
-from . import core
+from . import core, policy
 from .api_capture import account_out, account_relation, create_account, find_account, followup_out
 from .app import body, idem_key, if_match, page_params, require_auth, text_field
 from .core import ApiError
@@ -14,28 +14,37 @@ bp = Blueprint("crm_v1", __name__)
 
 
 def _dept_guard(conn, dept_id: str) -> str:
-    if g.member["role"] == "admin":
-        if not dept_id:
-            raise ApiError(422, "FIELD_INVALID", "管理员需指定部门", field="deptId")
+    """R1.1：公司级必须指定部门；部门成员只能在自己可写部门内操作。"""
+    writable = g.policy["writableDepts"]
+    if dept_id:
+        if g.policy["can"]["companyView"] or g.policy["can"]["adminAll"]:
+            if conn.execute("SELECT 1 FROM dept WHERE id=?", (dept_id,)).fetchone() is None:
+                raise core.not_found("部门")
+            return dept_id
+        if dept_id not in writable:
+            raise core.not_found("部门")
         return dept_id
-    if dept_id and dept_id != g.member["deptId"]:
-        raise core.not_found("部门")
-    return g.member["deptId"]
+    if g.policy["can"]["companyView"] or g.policy["can"]["adminAll"]:
+        raise ApiError(422, "FIELD_INVALID", "请指定部门", field="deptId")
+    if not writable:
+        raise ApiError(403, "FORBIDDEN", "你还没有可写部门的职责")
+    if len(writable) == 1:
+        return writable[0]
+    raise ApiError(422, "FIELD_INVALID", "你有多个可写部门，请指定本次的部门", field="deptId")
 
 
 def load_account(conn, aid: str):
     row = conn.execute("SELECT * FROM account WHERE id=?", (aid,)).fetchone()
     if row is None:
         raise core.not_found("客户")
-    if g.member["role"] != "admin" and row["dept_id"] != g.member["deptId"]:
+    if not policy.sees_dept(row["dept_id"]):
         raise core.not_found("客户")
     return row
 
 
 def can_edit_account(row) -> bool:
-    if g.member["role"] in ("admin", "manager"):
-        return True
-    return row["owner_id"] == g.member["id"]
+    """本部门主管，或有部门业务资格且为该客户负责人（单独负责项目不等于客户负责人）。"""
+    return policy.can_edit_account(g.db.connect(), g.member, row)
 
 
 def contact_out(settings, row) -> dict:
@@ -171,7 +180,7 @@ def edit_account(aid: str):
             args.append(note)
             delta.append("note")
         if "ownerId" in data:
-            if g.member["role"] == "member":
+            if not (g.policy["can"]["adminAll"] or policy.is_manager_of(row["dept_id"])):
                 raise ApiError(403, "FORBIDDEN", "转交客户需要主管确认")
             owner = text_field(data, "ownerId", lo=1, hi=64, required=True)
             target = conn.execute("SELECT * FROM member WHERE id=?", (owner,)).fetchone()
@@ -293,7 +302,8 @@ def merge_accounts(aid: str):
     data = body()
     target_id = text_field(data, "targetId", lo=1, hi=64, required=True)
     target_version = data.get("targetVersion")
-    if g.member["role"] not in ("manager", "admin"):
+    if not (g.policy["can"]["adminAll"]
+            or any("manager" in ds for ds in g.policy["depts"].values())):
         raise ApiError(403, "FORBIDDEN", "合并客户需要主管或管理员")
     with g.db.write() as conn:
         src = load_account(conn, aid)
@@ -346,7 +356,7 @@ def activities():
         if pid:
             load_account  # 保持导入
             row = conn.execute("SELECT * FROM project WHERE id=?", (pid,)).fetchone()
-            if row is None or (g.member["role"] != "admin" and row["dept_id"] != g.member["deptId"]):
+            if row is None or not policy.can_view_project(conn, g.member, row):
                 raise core.not_found("项目")
             cond.append("project_id=?")
             args.append(pid)
@@ -374,17 +384,21 @@ def list_followups():
         if day:
             cond.append("f.local_day<=?")
             args.append(day)
+        depts = policy.readable_depts(conn)
         if owner:
-            if g.member["role"] == "member" and owner != g.member["id"]:
+            if owner != g.member["id"] and not (g.policy["org"] or
+                                                [d for d, ds in g.policy["depts"].items() if "manager" in ds]):
                 raise ApiError(403, "FORBIDDEN", "只能查看自己的回访")
             cond.append("f.owner_id=?")
             args.append(owner)
-        elif g.member["role"] == "member":
+        elif policy.is_plain_member():
             cond.append("f.owner_id=?")
             args.append(g.member["id"])
-        if g.member["role"] != "admin":
-            cond.append("a.dept_id=?")
-            args.append(g.member["deptId"])
+        if not g.policy["can"]["companyView"]:
+            if not depts:
+                raise ApiError(403, "FORBIDDEN", "没有可查看的部门")
+            cond.append("a.dept_id IN (" + ",".join("?" * len(depts)) + ")")
+            args.extend(depts)
         rows = conn.execute(
             f"SELECT f.* FROM followup f JOIN account a ON a.id=f.account_id WHERE {' AND '.join(cond)}"
             " ORDER BY f.local_day, f.id LIMIT ?", (*args, limit)).fetchall()
@@ -446,7 +460,8 @@ def edit_plan(fid: str):
         if row is None:
             raise core.not_found("回访")
         acc = load_account(conn, row["account_id"])
-        if g.member["role"] == "member" and row["owner_id"] != g.member["id"]:
+        if row["owner_id"] != g.member["id"] and not policy.is_manager_of(acc["dept_id"]) \
+                and not g.policy["can"]["adminAll"]:
             raise ApiError(403, "FORBIDDEN", "只能处理自己的回访")
         if row["version"] != version:
             raise ApiError(409, "VERSION_CONFLICT", "回访已被更新，请刷新", current_version=row["version"])
@@ -479,7 +494,7 @@ def edit_plan(fid: str):
             conn.execute("UPDATE followup SET local_day=?, period=?, due_at=?, version=version+1 WHERE id=?",
                          (local_day, period, data.get("dueAt") if period == "exact" else None, fid))
         elif action == "transfer":
-            if g.member["role"] == "member":
+            if not (g.policy["can"]["adminAll"] or policy.is_manager_of(acc["dept_id"])):
                 raise ApiError(403, "FORBIDDEN", "改派他人需要主管确认")
             owner = text_field(data, "ownerId", lo=1, hi=64, required=True)
             target = conn.execute("SELECT * FROM member WHERE id=?", (owner,)).fetchone()

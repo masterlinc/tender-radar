@@ -5,12 +5,19 @@ from datetime import date, datetime, timedelta
 
 from flask import Blueprint, Response, g, jsonify, request
 
-from . import core, rules
+from . import core, policy, rules
 from .api_projects import FINAL, can_write, label_of, load_project, milestone_out, project_out
 from .app import body, dept_of, idem_key, if_match, page_params, require_auth, text_field
 from .core import ApiError
 
 bp = Blueprint("ops_v1", __name__)
+
+
+def _manager_any() -> bool:
+    """至少在一个部门有主管职责，或公司级账号/治理面。"""
+    return bool(g.policy["can"]["adminAll"] or any("manager" in ds for ds in g.policy["depts"].values()))
+
+
 
 TOPICS = ("qualification", "experience", "license", "visit", "sample", "deposit", "staff", "other")
 
@@ -84,8 +91,18 @@ def node_action(mid: str):
         row = conn.execute("SELECT * FROM milestone WHERE id=?", (mid,)).fetchone()
         if row is None:
             raise core.not_found("节点")
-        proj = load_project(conn, row["project_id"])
-        if not can_write(proj):
+        try:
+            proj = load_project(conn, row["project_id"])
+        except ApiError as err:
+            # 财务经办不需要看整个项目，只按节点授权进入
+            if err.status != 404 or not policy.can_verify_deposit(
+                    conn, g.member, row, {"dept_id": None, "owner_id": None, "archived_at": None}):
+                raise
+            proj = conn.execute("SELECT * FROM project WHERE id=?", (row["project_id"],)).fetchone()
+        write_all = can_write(proj)
+        finance_ok = policy.can_verify_deposit(conn, g.member, row, proj)
+        # 财务经办只办自己那个节点，且只能“完成”；其他动作仍需项目写权限
+        if not write_all and not (finance_ok and action == "done"):
             raise ApiError(403, "FORBIDDEN", "只能核对本人负责项目的节点")
         if row["version"] != version:
             raise ApiError(409, "VERSION_CONFLICT", "节点已被更新，请刷新", current_version=row["version"])
@@ -109,6 +126,10 @@ def node_action(mid: str):
             conn.execute("UPDATE milestone SET state='done', completed_by=?, completed_at=?, receipt_ref=?,"
                          " version=version+1 WHERE id=?", (g.member["id"], now, receipt, mid))
             conn.execute("UPDATE outbox SET state='cancelled' WHERE ref_id=? AND state='pending'", (mid,))
+            # 经办完成即收回该节点的财务授权（设计：完成后任务收回）
+            for g_row in policy.grants(conn, g.member["id"], duty="finance"):
+                if g_row["milestone_id"] == mid:
+                    policy.revoke(conn, g.settings, g_row["id"], by=g.member["id"], reason="节点完成，经办权限收回")
         elif action == "void":
             reason = text_field(data, "reason", lo=2, hi=300, required=True)
             if row["state"] not in ("candidate", "confirmed"):
@@ -318,9 +339,9 @@ def _pref_row(conn, dept: str):
 @require_auth
 def get_preferences(did: str):
     with g.db.read() as conn:
-        if g.member["role"] == "member":
+        if policy.is_plain_member():
             raise ApiError(403, "FORBIDDEN", "成员不能查看订阅配置")
-        if g.member["role"] != "admin" and did != g.member["deptId"]:
+        if not policy.sees_dept(did):
             raise core.not_found("部门")
         return jsonify(_pref_out(_pref_row(conn, did)))
 
@@ -332,9 +353,9 @@ def put_preferences(did: str):
     idem_key()
     data = body()
     with g.db.write() as conn:
-        if g.member["role"] == "member":
+        if not policy.can_write_dept(did) and not g.policy["can"]["adminAll"]:
             raise ApiError(403, "FORBIDDEN", "成员不能修改订阅配置")
-        if g.member["role"] != "admin" and did != g.member["deptId"]:
+        if not policy.sees_dept(did):
             raise core.not_found("部门")
         row = _pref_row(conn, did)
         if row["version"] != version:
@@ -345,7 +366,7 @@ def put_preferences(did: str):
         for key in ("keywords", "extended", "excluded", "matchMode", "runTime", "voice", "ai", "sources"):
             if key not in data:
                 continue
-            if g.member["role"] != "admin" and key not in editable_manager:
+            if not g.policy["can"]["adminAll"] and key not in editable_manager:
                 if data[key] != cur[key]:
                     raise ApiError(403, "FORBIDDEN", f"{key} 只有管理员可改")
                 continue
@@ -392,8 +413,8 @@ def put_preferences(did: str):
 def source_runs():
     limit, _c = page_params(50)
     with g.db.read() as conn:
-        dept = request.args.get("deptId") or g.member["deptId"]
-        if g.member["role"] != "admin" and dept != g.member["deptId"]:
+        dept = request.args.get("deptId") or (g.policy["writableDepts"] or [None])[0] or g.member["deptId"]
+        if not policy.sees_dept(dept):
             raise core.not_found("部门")
         cond, args = ["dept_id=?"], [dept]
         if request.args.get("source"):
@@ -420,7 +441,7 @@ def source_runs():
 def retry_source():
     idem_key()
     data = body()
-    if g.member["role"] not in ("admin", "manager"):
+    if not _manager_any():
         raise ApiError(403, "FORBIDDEN", "重采需要主管或管理员")
     with g.db.write() as conn:
         dept = dept_of(conn, data.get("deptId"))
@@ -521,7 +542,9 @@ def weekly():
 @require_auth
 def export_weekly():
     week = request.args.get("week") or date.today().isoformat()
-    if g.member["role"] not in ("admin", "manager"):
+    proj, _depts = policy.weekly_projection(g.db.connect(), g.member)
+    # 经营查看只有脱敏汇总（M04：禁止导出）；导出要部门主管或账号管理
+    if proj == "mine" or (proj == "company" and not g.policy["can"]["adminAll"] and not g.policy["depts"]):
         raise ApiError(403, "FORBIDDEN", "导出周报需要主管或管理员")
     with g.db.write() as conn:
         dept = dept_of(conn, request.args.get("deptId"))
@@ -549,14 +572,15 @@ def export_weekly():
 @bp.get("/audit")
 @require_auth
 def audit():
-    if g.member["role"] not in ("admin", "manager"):
+    if not _manager_any():
         raise ApiError(403, "FORBIDDEN", "审计日志仅主管与管理员可查")
     limit, _c = page_params(50)
     with g.db.read() as conn:
         cond, args = [], []
-        if g.member["role"] != "admin":
-            cond.append("dept_id=?")
-            args.append(g.member["deptId"])
+        if not g.policy["can"]["companyView"]:
+            depts = policy.readable_depts(conn)
+            cond.append("dept_id IN (" + ",".join("?" * len(depts)) + ")")
+            args.extend(depts)
         if request.args.get("objectId"):
             cond.append("object_id=?")
             args.append(request.args["objectId"])
@@ -574,15 +598,16 @@ def audit():
 @bp.get("/jobs")
 @require_auth
 def jobs():
-    if g.member["role"] not in ("admin", "manager"):
+    if not _manager_any():
         raise ApiError(403, "FORBIDDEN", "失败队列仅主管与管理员可查")
     limit, _c = page_params(50)
     with g.db.read() as conn:
         cond = ["state IN ('dead','pending','leased')"]
         args: list = []
-        if g.member["role"] != "admin":
-            cond.append("dept_id=?")
-            args.append(g.member["deptId"])
+        if not g.policy["can"]["companyView"]:
+            depts = policy.readable_depts(conn)
+            cond.append("dept_id IN (" + ",".join("?" * len(depts)) + ")")
+            args.extend(depts)
         rows = conn.execute(
             f"SELECT * FROM outbox WHERE {' AND '.join(cond)} ORDER BY due_at LIMIT ?", (*args, limit)).fetchall()
         return jsonify({"items": [{"id": r["id"], "kind": r["kind"], "state": r["state"],
@@ -596,13 +621,13 @@ def retry_job(jid: str):
     idem_key()
     data = body()
     reason = text_field(data, "reason", lo=2, hi=200, required=True)
-    if g.member["role"] not in ("admin", "manager"):
+    if not _manager_any():
         raise ApiError(403, "FORBIDDEN", "补偿需要主管或管理员")
     with g.db.write() as conn:
         row = conn.execute("SELECT * FROM outbox WHERE id=?", (jid,)).fetchone()
         if row is None:
             raise core.not_found("任务")
-        if g.member["role"] != "admin" and row["dept_id"] != g.member["deptId"]:
+        if not policy.sees_dept(row["dept_id"]):
             raise core.not_found("任务")
         conn.execute("UPDATE outbox SET state='pending', attempts=0, lease_until=NULL, due_at=? WHERE id=?",
                      (core.utc(g.now), jid))

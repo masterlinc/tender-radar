@@ -53,10 +53,11 @@ def create_app(settings: Settings | None = None) -> Flask:
     from .api_auth import bp as auth_bp
     from .api_capture import bp as capture_bp
     from .api_crm import bp as crm_bp
+    from .api_grants import bp as grants_bp
     from .api_ops import bp as ops_bp
     from .api_projects import bp as project_bp
 
-    for bp in (auth_bp, project_bp, capture_bp, crm_bp, ops_bp):
+    for bp in (auth_bp, project_bp, capture_bp, crm_bp, ops_bp, grants_bp):
         app.register_blueprint(bp, url_prefix="/api/v1")
 
     # ---------- 静态前端 ----------
@@ -170,7 +171,7 @@ def _load_session(st: Settings) -> None:
     try:
         row = conn.execute(
             "SELECT s.*, m.id AS mid, m.login, m.display, m.dept_id, m.role, m.active, m.version AS mversion,"
-            " m.auth_epoch AS m_epoch FROM session_token s JOIN member m ON m.id = s.member_id"
+            " m.auth_epoch AS m_epoch, m.policy_version AS m_policy FROM session_token s JOIN member m ON m.id = s.member_id"
             " WHERE s.digest=? AND s.purpose='session'", (dg,)
         ).fetchone()
     finally:
@@ -187,8 +188,16 @@ def _load_session(st: Settings) -> None:
     g.member = {
         "id": row["mid"], "login": row["login"], "display": row["display"],
         "deptId": row["dept_id"], "role": row["role"], "active": bool(row["active"]),
-        "version": row["mversion"],
+        "version": row["mversion"], "policyVersion": row["m_policy"] if "m_policy" in row.keys() else 1,
     }
+    # R1.1：本次请求的权限快照（一人多职、按对象判定），后续所有路由只认它
+    from . import policy as _policy
+
+    _pc = g.db.connect()
+    try:
+        g.policy = _policy.snapshot(_pc, g.member)
+    finally:
+        _pc.close()
     # raw 保留下来只用于按需重算 CSRF 明文（刷新页面后前端需要它才能继续写），不落库
     g.session = {"digest": dg, "csrf": row["csrf_digest"], "raw": raw}
     g.db.write  # 保持引用，真实心跳在 require_auth 内更新
@@ -228,17 +237,68 @@ def _touch_session():
 
 
 def require_role(*roles):
+    """兼容旧装饰器：语义改为按 R1.1 职责判定（admin→公司级账号管理，manager→部门主管）。"""
     def deco(fn):
         @wraps(fn)
         @require_auth
         def wrapper(*a, **kw):
-            if g.member["role"] not in roles:
-                raise ApiError(403, "FORBIDDEN", "当前角色无权执行该操作")
+            from . import policy
+
+            p = g.policy
+            ok = False
+            for role in roles:
+                if role == "admin":
+                    ok = ok or p["can"]["manageMembers"]
+                elif role == "manager":
+                    ok = ok or bool([d for d, ds in p["depts"].items() if "manager" in ds]) or p["can"]["adminAll"]
+                elif role == "member":
+                    ok = ok or bool(p["depts"]) or p["can"]["companyView"]
+                else:
+                    ok = ok or (role in p["org"])
+            if not ok:
+                raise ApiError(403, "FORBIDDEN", "当前职责无权执行该操作")
             return fn(*a, **kw)
 
         return wrapper
 
     return deco
+
+
+# ---------- R1.1 权限快捷判定（供各业务路由调用） ----------
+
+
+def admin_all() -> bool:
+    """公司级账号/配置面（owner、admin）。注意：不含业务数据权。"""
+    return bool(g.policy["can"]["manageMembers"])
+
+
+def company_view() -> bool:
+    """经营汇总面（owner、executive）。"""
+    return bool(g.policy["can"]["viewBusiness"])
+
+
+def sees_dept(dept_id: str) -> bool:
+    from . import policy
+
+    return policy.sees_dept(dept_id)
+
+
+def can_write(dept_id: str) -> bool:
+    from . import policy
+
+    return policy.can_write_dept(dept_id)
+
+
+def manager_of(dept_id: str) -> bool:
+    from . import policy
+
+    return policy.can_manage_dept(dept_id)
+
+
+def plain_member(dept_id: str | None = None) -> bool:
+    from . import policy
+
+    return policy.is_plain_member(dept_id)
 
 
 # ---------- 公共取参与分页 ----------
@@ -300,26 +360,38 @@ def text_field(data: dict, name: str, *, lo: int = 1, hi: int = 200, required: b
 
 
 def dept_of(conn, dept_id: str | None) -> str:
-    """确定本次操作落哪个部门：成员只能操作本人部门，管理员需显式选定。"""
-    m = g.member
-    if m["role"] == "admin":
-        if not dept_id:
-            raise ApiError(422, "FIELD_INVALID", "管理员需指定部门", field="deptId")
-        row = conn.execute("SELECT id FROM dept WHERE id=?", (dept_id,)).fetchone()
-        if row is None:
-            raise ApiError(404, "NOT_FOUND", "部门不存在")
+    """R1.1：公司级账号必须指定部门；部门账号只能落在自己可写的部门。"""
+    from . import policy
+
+    writable = g.policy["writableDepts"]
+    company = g.policy["can"]["companyView"] or g.policy["can"]["adminAll"]
+    if dept_id:
+        if not company and dept_id not in writable:
+            raise core.not_found("部门")
+        if conn.execute("SELECT 1 FROM dept WHERE id=?", (dept_id,)).fetchone() is None:
+            raise core.not_found("部门")
         return dept_id
-    if dept_id and dept_id != m["deptId"]:
-        raise ApiError(404, "NOT_FOUND", "部门不存在或无权访问")
-    return m["deptId"]
+    if company:
+        raise ApiError(422, "FIELD_INVALID", "请指定部门", field="deptId")
+    if not writable:
+        raise ApiError(403, "FORBIDDEN", "你还没有可写部门的职责")
+    if len(writable) == 1:
+        return writable[0]
+    raise ApiError(422, "FIELD_INVALID", "你有多个可写部门，请指定本次的部门", field="deptId")
 
 
 def visible_depts(conn, member: dict) -> list[dict]:
-    if member["role"] == "admin":
-        rows = conn.execute("SELECT id,name FROM dept ORDER BY name").fetchall()
-    else:
-        rows = conn.execute("SELECT id,name FROM dept WHERE id=?", (member["deptId"],)).fetchall()
-    return [{"id": r["id"], "name": r["name"]} for r in rows]
+    """按授权计算可见部门；write 表示该部门有业务写资格。"""
+    from . import policy
+
+    snap = getattr(g, "policy", None) or policy.snapshot(conn, member)
+    ids = policy.readable_depts(conn, snap)
+    writable = set(snap["writableDepts"])
+    if not ids:
+        return []
+    rows = conn.execute(
+        "SELECT id,name FROM dept WHERE id IN (" + ",".join("?" * len(ids)) + ") ORDER BY name", ids).fetchall()
+    return [{"id": r["id"], "name": r["name"], "write": r["id"] in writable} for r in rows]
 
 
 def now_iso() -> str:

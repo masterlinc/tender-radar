@@ -10,7 +10,7 @@ CREATE TABLE dept(id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL UNIQUE);
 CREATE TABLE member(
  id TEXT PRIMARY KEY NOT NULL, login TEXT NOT NULL UNIQUE, display TEXT NOT NULL, dept_id TEXT NOT NULL REFERENCES dept,
  role TEXT NOT NULL CHECK(role IN('admin','manager','member')), active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)),
- pass_hash TEXT, auth_epoch INTEGER NOT NULL DEFAULT 1, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
+ pass_hash TEXT, auth_epoch INTEGER NOT NULL DEFAULT 1, policy_version INTEGER NOT NULL DEFAULT 1, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
 );
 CREATE TABLE session_token(
  digest TEXT PRIMARY KEY NOT NULL, member_id TEXT NOT NULL REFERENCES member, purpose TEXT NOT NULL CHECK(purpose IN('session','invite','reset')),
@@ -151,5 +151,56 @@ CREATE TABLE lease(name TEXT PRIMARY KEY NOT NULL,owner TEXT NOT NULL,expires_at
 CREATE TABLE batch_config(
  batch TEXT PRIMARY KEY NOT NULL, dept_id TEXT NOT NULL REFERENCES dept, scheduled_at TEXT NOT NULL, config_version INTEGER NOT NULL, config_json TEXT NOT NULL
 );
-PRAGMA user_version=1;
+
+-- ============ R1.1 多用户与角色：授权表 ============
+CREATE TABLE role_grant(
+ id TEXT PRIMARY KEY NOT NULL,
+ member_id TEXT NOT NULL REFERENCES member(id),
+ duty TEXT NOT NULL CHECK(duty IN ('owner','admin','executive','manager','member','contributor','finance')),
+ dept_id TEXT REFERENCES dept(id),
+ project_id TEXT REFERENCES project(id),
+ milestone_id TEXT REFERENCES milestone(id),
+ starts_at TEXT NOT NULL,
+ ends_at TEXT,
+ issued_by TEXT NOT NULL REFERENCES member(id),
+ reason TEXT NOT NULL CHECK(length(trim(reason))>0),
+ revoked_at TEXT,
+ revoked_by TEXT REFERENCES member(id),
+ version INTEGER NOT NULL DEFAULT 1,
+ CHECK(ends_at IS NULL OR starts_at < ends_at),
+ CHECK((revoked_at IS NULL)=(revoked_by IS NULL)),
+ CHECK(duty!='owner' OR ends_at IS NULL),
+ CHECK(
+ (duty IN ('owner','admin','executive') AND dept_id IS NULL AND project_id IS NULL AND milestone_id IS NULL)
+ OR (duty IN ('manager','member') AND dept_id IS NOT NULL AND project_id IS NULL AND milestone_id IS NULL)
+ OR (duty='contributor' AND dept_id IS NULL AND project_id IS NOT NULL AND milestone_id IS NULL AND ends_at IS NOT NULL)
+ OR (duty='finance' AND dept_id IS NULL AND project_id IS NULL AND milestone_id IS NOT NULL AND ends_at IS NOT NULL)
+ )
+);
+CREATE UNIQUE INDEX IF NOT EXISTS single_org_owner ON role_grant(duty) WHERE duty='owner' AND revoked_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS active_duty ON role_grant(member_id,duty,coalesce(dept_id,project_id,milestone_id,'')) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS grant_subject ON role_grant(member_id,revoked_at,ends_at);
+CREATE INDEX IF NOT EXISTS grant_project ON role_grant(project_id) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS grant_node ON role_grant(milestone_id) WHERE revoked_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS one_finance ON role_grant(milestone_id) WHERE duty='finance' AND revoked_at IS NULL;
+CREATE TRIGGER IF NOT EXISTS check_finance BEFORE INSERT ON role_grant
+WHEN NEW.duty='finance' AND NOT EXISTS(
+  SELECT 1 FROM milestone m JOIN project p ON p.id=m.project_id
+  WHERE m.id=NEW.milestone_id AND m.kind='deposit' AND m.state='confirmed'
+  AND p.archived_at IS NULL AND p.verification='checked' AND p.state IN ('assessing','registered','submitted'))
+BEGIN SELECT RAISE(ABORT,'INELIGIBLE_DEPOSIT'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_duty BEFORE UPDATE OF duty,member_id,dept_id,project_id,milestone_id,starts_at,ends_at,issued_by ON role_grant
+BEGIN SELECT RAISE(ABORT,'REVOKE_AND_REISSUE'); END;
+CREATE TABLE IF NOT EXISTS access_request(
+ id TEXT PRIMARY KEY NOT NULL,
+ action TEXT NOT NULL CHECK(action IN ('grant','owner_transfer','handover','suspend','revoke')),
+ requested_by TEXT NOT NULL REFERENCES member(id), subject_id TEXT NOT NULL REFERENCES member(id),
+ payload TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('pending','applied','rejected','expired','cancelled')),
+ decided_by TEXT REFERENCES member(id), decision_note TEXT, request_id TEXT NOT NULL UNIQUE,
+ created_at TEXT NOT NULL,expires_at TEXT NOT NULL,decided_at TEXT,
+ version INTEGER NOT NULL DEFAULT 1,CHECK(expires_at>created_at)
+);
+CREATE INDEX IF NOT EXISTS request_queue ON access_request(status,expires_at);
+
+PRAGMA user_version=2;
 COMMIT;

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 TZ = timezone(timedelta(hours=8))  # Asia/Shanghai，R1 固定团队时区
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 IDEM_TTL_HOURS = 24
 CURSOR_TTL_MIN = 15
 CURSOR_SALT = "r1-cursor-v1"
@@ -156,9 +156,15 @@ class Db:
             ver = conn.execute("PRAGMA user_version").fetchone()[0]
             if ver >= SCHEMA_VERSION:
                 return
-            sql = self.schema_path.read_text(encoding="utf-8")
-            sql = re.sub(r"^\s*PRAGMA\s+foreign_keys.*?;", "", sql, flags=re.I | re.M)
-            conn.executescript(sql)
+            if ver == 0:
+                sql = self.schema_path.read_text(encoding="utf-8")
+                sql = re.sub(r"^\s*PRAGMA\s+foreign_keys.*?;", "", sql, flags=re.I | re.M)
+                conn.executescript(sql)
+            else:
+                # v1 → v2：R1.1 授权表与旧角色映射，只做加法，可在线上库直接跑
+                from . import migrate
+
+                migrate.upgrade(conn, self.settings)
             conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         finally:
             conn.close()

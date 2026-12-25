@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 
-from . import core
+from . import core, policy
 from .core import ApiError, Db, Settings
 
 
@@ -37,6 +37,18 @@ def bootstrap(settings: Settings, db: Db) -> dict:
                  core.hash_password(password), core.utc(settings.now())))
             created_admin = True
         conn.execute("INSERT OR IGNORE INTO preference(dept_id) VALUES (?)", (dept["id"],))
+        # R1.1：开通即授权——创建人是企业所有者 + 账号管理员 + 默认部门主管
+        boss = conn.execute("SELECT * FROM member WHERE role='admin' AND active=1 ORDER BY created_at, id LIMIT 1").fetchone()
+        if boss is not None:
+            policy.ensure_owner(conn, settings)
+            for duty, dept_id, why in (("admin", None, "首次开通：账号管理"),
+                                       ("manager", dept["id"], "首次开通：默认部门主管")):
+                have = conn.execute(
+                    "SELECT 1 FROM role_grant WHERE member_id=? AND duty=? AND revoked_at IS NULL",
+                    (boss["id"], duty)).fetchone()
+                if not have:
+                    policy.issue(conn, settings, member_id=boss["id"], duty=duty, dept_id=dept_id,
+                                 issued_by=boss["id"], reason=why)
     return {
         "workspace": ws["id"], "team": ws["name"], "plan": ws["plan"], "seats": ws["seats"],
         "dept": dept["id"], "deptName": dept["name"],
@@ -66,11 +78,14 @@ def seed_demo(settings: Settings, db: Db) -> dict:
                                          (demo_pw_member, "sales01", "李销售", "member")):
             if conn.execute("SELECT 1 FROM member WHERE login=?", (login,)).fetchone():
                 continue
+            mid = core.new_id("mb")
             conn.execute(
                 "INSERT INTO member(id,login,display,dept_id,role,active,pass_hash,auth_epoch,version,created_at)"
                 " VALUES (?,?,?,?,?,1,?,1,1,?)",
-                (core.new_id("mb"), login, display, dept, role, core.hash_password(pw),
+                (mid, login, display, dept, role, core.hash_password(pw),
                  core.utc(settings.now())))
+            policy.issue(conn, settings, member_id=mid, duty=role if role in ("manager", "member") else "member",
+                         dept_id=dept, issued_by=admin["id"], reason="演示数据：部门职责")
         if conn.execute("SELECT count(*) c FROM project").fetchone()["c"] != 0:
             return {**info, "seeded": False}
         now = settings.now()

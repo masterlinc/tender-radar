@@ -73,7 +73,9 @@
     <button data-view="capture">存线索</button>
     <button data-view="accounts">客户</button>
     <button data-view="weekly">周报</button>
+    <button data-view="team" hidden>团队与权限</button>
   </nav>
+  <select id="scope-pick" hidden style="max-width:190px" title="当前工作范围"></select>
   <span class="who" id="who"></span>
   <button class="ghost" id="logout" hidden>退出</button>
 </header>
@@ -185,13 +187,41 @@
       <div id="w-body" style="margin-top:14px"></div>
     </div>
   </section>
+  <section id="view-team" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <div class="row spread"><h2 style="margin:0">邀请成员</h2>
+        <span class="muted" id="team-hint"></span></div>
+      <div class="inline" style="margin-top:10px">
+        <input id="t-login" placeholder="登录名" style="max-width:130px">
+        <input id="t-display" placeholder="姓名" style="max-width:130px">
+        <select id="t-preset">
+          <option value="member">普通成员（本部门业务）</option>
+          <option value="manager">部门主管（管本部门）</option>
+          <option value="executive">经营查看（只看汇总）</option>
+          <option value="admin">账号管理员（只管账号）</option>
+        </select>
+        <select id="t-dept"></select>
+        <button class="primary" id="t-invite">邀请</button>
+      </div>
+      <p class="muted" id="t-invite-out"></p>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="row spread"><h2 style="margin:0">待批的授权申请</h2>
+        <button class="ghost" id="t-req-refresh">刷新</button></div>
+      <div id="t-requests"></div>
+    </div>
+    <div class="card" id="t-members"></div>
+  </section>
+
 </main>
 
 <div class="drawer" id="drawer"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
-const S = { user:null, csrf:null, dept:null, capture:null, projects:[] };
+const S = { user:null, csrf:null, dept:null, caps:{}, scopes:[], capture:null, projects:[] };
+const DUTY = {owner:"企业所有者", admin:"账号管理员", executive:"经营查看", manager:"部门主管",
+              member:"部门成员", contributor:"项目协作", finance:"财务经办"};
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -236,10 +266,32 @@ function showLogin(msg) {
   if (msg) $("login-msg").textContent = msg;
 }
 
+function applySession(me) {
+  S.user = me.user; S.csrf = me.csrf; S.caps = me.capabilities || {};
+  S.scopes = me.scopes || [];
+  const writes = S.caps.writeDepts || [];
+  const depts = me.departments || [];
+  S.dept = me.defaultDeptId || writes[0] || (depts[0] && depts[0].id) || null;
+  const pick = $("scope-pick");
+  if (writes.length > 1) {
+    pick.hidden = false;
+    pick.innerHTML = writes.map(d => {
+      const hit = depts.find(x => x.id === d);
+      return `<option value="${esc(d)}">${esc(hit ? hit.name : d)}</option>`;
+    }).join("");
+    pick.value = S.dept;
+  } else { pick.hidden = true; }
+  const teamBtn = document.querySelector('nav button[data-view="team"]');
+  if (teamBtn) teamBtn.hidden = !S.caps.manageMembers;
+  $("w-export").hidden = !((writes.length) || S.caps.adminAll);
+  const primary = (S.scopes[0] && S.scopes[0].duty) || S.user.role;
+  $("who").textContent = S.user.display + " · " + (DUTY[primary] || primary);
+}
+
 function showApp() {
   $("view-login").hidden = true;
   $("nav").hidden = false; $("logout").hidden = false;
-  $("who").textContent = S.user.display + " · " + (S.user.role === "admin" ? "管理员" : S.user.role === "manager" ? "主管" : "成员");
+  applySession({user:S.user, csrf:S.csrf, capabilities:S.caps, scopes:S.scopes, departments:S.departments || []});
   switchView("today");
 }
 
@@ -251,6 +303,7 @@ function switchView(v) {
   if (v === "projects") loadProjects();
   if (v === "accounts") loadAccounts();
   if (v === "weekly") { if (!$("w-week").value) $("w-week").value = monday(new Date()); loadWeekly(); }
+  if (v === "team") loadTeam();
 }
 
 function monday(d) {
@@ -262,8 +315,8 @@ async function login() {
   $("login-msg").textContent = "";
   try {
     const data = await api("POST", "/session", {login:$("login-name").value.trim(), password:$("login-pass").value});
-    S.user = data.user; S.csrf = data.csrf; S.dept = data.user.deptId;
-    showApp();
+    S.departments = data.departments || [];
+    applySession(data); showApp();
   } catch (e) {
     $("login-msg").textContent = e.message;
   }
@@ -585,12 +638,186 @@ $("w-export").onclick = async () => {
   a.href = URL.createObjectURL(blob); a.download = `周报-${w}.md`; a.click();
   URL.revokeObjectURL(a.href);
 };
+
+/* ---------- 团队与权限：邀请、职责、申请审批、交接与冻结 ---------- */
+const PRESET_HINT = {member:"本部门业务范围", manager:"本部门业务 + 管人管事",
+  executive:"全公司脱敏汇总，不能改业务", admin:"只管账号，不含业务数据"};
+
+function scopeLabel(x) {
+  return (x.scopeName || x.scopeId || "全公司") + (x.endsAt ? "（至 " + x.endsAt.slice(0,10) + "）" : "");
+}
+
+async function loadTeam() {
+  const box = $("t-members"), reqBox = $("t-requests");
+  $("team-hint").textContent = S.caps.manageOwner ? "你是企业所有者：可授予经营查看与账号管理员" : "高权限（经营查看/账号管理员）需企业所有者授予";
+  const deptSel = $("t-dept");
+  if (!deptSel.options.length) {
+    deptSel.innerHTML = (S.departments || []).map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+  }
+  try {
+    const [ms, rs] = await Promise.all([api("GET", "/members"), api("GET", "/access-requests?status=pending")]);
+    if (!ms.items.length) { box.innerHTML = `<p class="empty">还没有成员</p>`; }
+    else {
+      box.innerHTML = `<h2 style="margin-top:0">成员与职责</h2>` + ms.items.map(m => `
+        <div class="list-item row spread">
+          <div>
+            <div class="title">${esc(m.display)} ${m.active ? "" : "<span class='tag'>已冻结</span>"}${m.legacy ? " <span class='tag'>旧角色兼容</span>" : ""}</div>
+            <div class="muted">${esc((S.departments.find(x => x.id === m.defaultDeptId) || {}).name || "未设部门")} · ${m.duties.length ? m.duties.map(d => DUTY[d.duty] || d.duty).join(" · ") : "无有效职责"}</div>
+          </div>
+          <div class="inline">
+            <button class="ghost" data-mem="${esc(m.id)}" data-name="${esc(m.display)}" data-ver="${m.version}">职责与交接</button>
+          </div>
+        </div>`).join("");
+      box.querySelectorAll("button[data-mem]").forEach(b => b.onclick = () =>
+        openMember(b.dataset.mem, b.dataset.name, Number(b.dataset.ver)));
+    }
+    if (!rs.items.length) { reqBox.innerHTML = `<p class="muted">没有待批申请</p>`; }
+    else {
+      reqBox.innerHTML = rs.items.map(r => `
+        <div class="list-item row spread">
+          <div>
+            <div class="title">${esc(DUTY[r.duty] || r.action)} · ${esc(r.scopeName || "")}</div>
+            <div class="muted">${new Date(r.createdAt).toLocaleString("zh-CN")} 申请${r.endsAt ? " · 至 " + r.endsAt.slice(0,10) : ""}</div>
+          </div>
+          <div class="inline">
+            <button class="ghost" data-ok="${esc(r.id)}" data-ver="${r.version}">通过</button>
+            <button class="ghost" data-no="${esc(r.id)}" data-ver="${r.version}">驳回</button>
+          </div>
+        </div>`).join("");
+      const decide = async (id, version, decision) => {
+        const reason = prompt(decision === "approve" ? "通过理由（必填）" : "驳回理由（必填）");
+        if (!reason) return;
+        try { await api("POST", `/access-requests/${id}/decision`, {decision, reason}, {version});
+          toast(decision === "approve" ? "已通过并授权" : "已驳回"); loadTeam();
+        } catch (e) { toast(e.message); }
+      };
+      reqBox.querySelectorAll("button[data-ok]").forEach(b => b.onclick = () => decide(b.dataset.ok, Number(b.dataset.ver), "approve"));
+      reqBox.querySelectorAll("button[data-no]").forEach(b => b.onclick = () => decide(b.dataset.no, Number(b.dataset.ver), "reject"));
+    }
+  } catch (e) { toast(e.message); }
+}
+
+async function openMember(mid, name, version) {
+  try {
+    const d = await api("GET", `/members/${mid}/grants`);
+    const own = mid === S.user.id;
+    const rows = d.items.map(g => `
+      <div class="list-item row spread">
+        <div>
+          <div class="title">${DUTY[g.duty] || g.duty} · ${esc(scopeLabel(g))}</div>
+          <div class="muted">${g.revokedAt ? "已撤销" : "生效中"} · 原因：${esc(g.reason)}</div>
+        </div>
+        ${g.canRevoke ? `<button class="ghost" data-rv="${esc(g.id)}" data-ver="${g.version}">撤销</button>` : ""}
+      </div>`).join("");
+    $("panel").innerHTML = `
+      <div class="row spread"><h2 style="margin:0">${esc(name)} 的职责</h2>
+        <button class="ghost" id="drawer-close">关闭</button></div>
+      <div class="card" style="margin-top:12px">
+        <h2 style="margin-top:0">新增职责</h2>
+        <div class="inline">
+          <select id="g-duty">
+            <option value="member">部门成员</option>
+            <option value="manager">部门主管</option>
+            <option value="contributor">项目协作（临时）</option>
+            <option value="finance">财务经办（保证金节点）</option>
+            <option value="executive">经营查看（公司级）</option>
+            <option value="admin">账号管理员（公司级）</option>
+          </select>
+          <select id="g-dept">${(S.departments || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>
+          <input id="g-scope" placeholder="项目/节点 ID（协作或财务时填）" style="max-width:240px">
+          <input id="g-end" type="date" title="到期日（协作与财务必须填）">
+          <input id="g-reason" placeholder="授权原因" style="max-width:180px">
+          <button class="primary" id="g-submit">授权</button>
+        </div>
+        <p class="muted">没有直授权限时会转成待批申请，不会擅自生效。</p>
+      </div>
+      ${rows || "<p class='muted'>还没有任何职责</p>"}
+      <div class="inline" style="margin-top:16px">
+        <button class="ghost" id="m-preview">交接预览</button>
+        <button class="ghost" id="m-lock">紧急冻结</button>
+      </div>
+      <div id="m-handover"></div>`;
+    $("drawer").classList.add("on"); $("panel").scrollTop = 0;
+    $("drawer-close").onclick = () => $("drawer").classList.remove("on");
+    $("panel").querySelectorAll("button[data-rv]").forEach(b => b.onclick = async () => {
+      const reason = prompt("撤销原因（必填）");
+      if (!reason) return;
+      try { await api("POST", `/grants/${b.dataset.rv}/revoke`, {reason}, {version:Number(b.dataset.ver)});
+        toast("已撤销，旧会话立即失效"); $("drawer").classList.remove("on"); loadTeam();
+      } catch (e) { toast(e.message); }
+    });
+    $("g-submit").onclick = async () => {
+      const duty = $("g-duty").value;
+      const dept = $("g-dept").value;
+      const scope = $("g-scope").value.trim();
+      const body = {action:"grant", subjectId:mid, duty, reason:$("g-reason").value.trim() || "部门协作需要"};
+      if (duty === "member" || duty === "manager") body.scopeId = dept;
+      if (duty === "contributor" || duty === "finance") body.scopeId = scope;
+      if ($("g-end").value) body.endsAt = new Date($("g-end").value + "T23:59:59").toISOString();
+      try {
+        const r = await api("POST", "/access-requests", body);
+        toast(r.grantId ? "已授权，立即生效" : "已提交申请，等待审批");
+        $("drawer").classList.remove("on"); loadTeam();
+      } catch (e) { toast(e.message); }
+    };
+    $("m-preview").onclick = async () => {
+      try {
+        const p = await api("GET", `/members/${mid}/handover-preview`);
+        const lines = p.departments.map(x => `${x.deptName}：项目 ${x.projects} · 客户 ${x.accounts} · 回访 ${x.plans}${x.needReplacement ? "（需指定接手人）" : ""}`).join("<br>");
+        $("m-handover").innerHTML = `<div class="card"><h2 style="margin-top:0">交接预览（10 分钟内有效）</h2>
+          <p class="muted">${lines || "没有需要移交的在办业务"}</p>
+          <div class="inline">
+            <input id="h-reason" placeholder="交接原因" style="max-width:200px">
+            <button class="primary" id="h-go">确认停用并交接</button>
+          </div></div>`;
+        $("h-go").onclick = async () => {
+          const byDept = {};
+          p.departments.forEach(x => {
+            if (!x.needReplacement) return;
+            const pick = prompt(`${x.deptName} 的接手人账号 ID（候选：${(x.candidates || []).map(c => c.display + "=" + c.id).join("、") || "无"}）`);
+            if (pick) byDept[x.deptId] = pick.trim();
+          });
+          try {
+            const r = await api("POST", `/members/${mid}/handover`,
+              {previewToken:p.previewToken, reason:$("h-reason").value.trim() || "调岗", mode:"disable", byDept},
+              {version:p.version});
+            toast(`交接完成：项目 ${r.counts.projects} · 客户 ${r.counts.accounts} · 回访 ${r.counts.plans}`);
+            $("drawer").classList.remove("on"); loadTeam();
+          } catch (e) { toast(e.message); }
+        };
+      } catch (e) { toast(e.message); }
+    };
+    $("m-lock").onclick = async () => {
+      const reason = prompt("冻结原因（必填）");
+      if (!reason) return;
+      try { await api("POST", `/members/${mid}/lock`, {reason}, {version});
+        toast("已冻结：会话立即断开，主管收到待交接提示"); $("drawer").classList.remove("on"); loadTeam();
+      } catch (e) { toast(e.message); }
+    };
+  } catch (e) { toast(e.message); }
+}
+
+$("t-invite").onclick = async () => {
+  const login = $("t-login").value.trim(), display = $("t-display").value.trim();
+  if (!login || !display) { toast("先填登录名和姓名"); return; }
+  try {
+    const r = await api("POST", "/members", {login, display, preset:$("t-preset").value,
+      defaultDeptId:$("t-dept").value, reason:"邀请开通"});
+    $("t-invite-out").textContent = `已邀请。把一次性口令发给本人（24 小时内有效）：${r.token}`;
+    $("t-login").value = ""; $("t-display").value = "";
+    loadTeam();
+  } catch (e) { toast(e.message); }
+};
+$("t-req-refresh").onclick = loadTeam;
+$("scope-pick").onchange = () => { S.dept = $("scope-pick").value; switchView(document.querySelector("nav button.on").dataset.view); };
+
 $("drawer").onclick = (e) => { if (e.target === $("drawer")) $("drawer").classList.remove("on"); };
 
 (async () => {
   try {
     const me = await api("GET", "/session");
-    S.user = me.user; S.csrf = me.csrf; S.dept = me.user.deptId; showApp();
+    S.departments = me.departments || [];
+    applySession(me); showApp();
   } catch { showLogin(""); }
 })();
 </script>

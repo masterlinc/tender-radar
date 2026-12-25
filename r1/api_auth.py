@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from flask import Blueprint, g, jsonify, make_response, request
 
-from . import core, ratelimit
+from . import core, policy, ratelimit
 from .app import (body, dept_of, idem_key, if_match, page_params, require_auth, require_role,
                   text_field, visible_depts)
 from .core import ApiError
@@ -17,13 +17,50 @@ SESSION_HOURS = 12
 TOKEN_HOURS = 24
 
 
+def _member_dict(member_row) -> dict:
+    return {"id": member_row["id"], "login": member_row["login"], "display": member_row["display"],
+            "role": member_row["role"], "deptId": member_row["dept_id"],
+            "policyVersion": member_row["policy_version"] if "policy_version" in member_row.keys() else 1}
+
+
+def _scopes(conn, member: dict) -> list[dict]:
+    """把有效授权整理成前端能直接渲染的范围描述（对象名称由服务端补全）。"""
+    from . import policy
+
+    out = []
+    for raw in policy.snapshot(conn, member)["grants"]:
+        r = dict(raw)  # 兼容迁移期按旧角色推导、没有 id/ends_at 的行
+        duty = r.get("duty")
+        dept_id, project_id, milestone_id = r.get("dept_id"), r.get("project_id"), r.get("milestone_id")
+        item = {"id": r.get("id"), "duty": duty, "endsAt": r.get("ends_at")}
+        if dept_id:
+            row = conn.execute("SELECT name FROM dept WHERE id=?", (dept_id,)).fetchone()
+            item.update(scope="dept", scopeId=dept_id, scopeName=row["name"] if row else dept_id)
+        elif project_id:
+            row = conn.execute("SELECT title FROM project WHERE id=?", (project_id,)).fetchone()
+            item.update(scope="project", scopeId=project_id, scopeName=row["title"] if row else project_id)
+        elif milestone_id:
+            row = conn.execute("SELECT raw_phrase FROM milestone WHERE id=?", (milestone_id,)).fetchone()
+            item.update(scope="milestone", scopeId=milestone_id,
+                        scopeName=row["raw_phrase"] if row else milestone_id)
+        else:
+            item.update(scope="company", scopeId=None, scopeName="全公司")
+        out.append(item)
+    return out
+
+
 def _session_payload(conn, member_row) -> dict:
+    from . import policy
+
     st = g.settings
     ws = conn.execute("SELECT * FROM workspace").fetchone()
     csrf = g.get("csrf_plain") or ""
     if not csrf and g.get("session"):
         # 刷新页面后前端要靠这里的 csrf 继续写；由会话令牌重算，和登录时下发的一致
         csrf = _csrf_for(st, g.session.get("raw") or "")
+    member = _member_dict(member_row)
+    snap = policy.snapshot(conn, member)
+    g.policy = snap
     return {
         "user": {
             "id": member_row["id"],
@@ -38,7 +75,19 @@ def _session_payload(conn, member_row) -> dict:
         "plan": ws["plan"],
         "seats": ws["seats"],
         "expiresAt": ws["expires_at"],
-        "departments": visible_depts(conn, {"role": member_row["role"], "deptId": member_row["dept_id"]}),
+        # R1.1：页面用 capabilities 控制入口，不再各页自己按 role 猜
+        "policyVersion": snap["policyVersion"],
+        "defaultDeptId": member_row["dept_id"],
+        "scopes": _scopes(conn, member),
+        "capabilities": {
+            **snap["can"],
+            "writeDepts": snap["writableDepts"],
+            "depts": {d: sorted(ds) for d, ds in snap["depts"].items()},
+            "projects": sorted(snap["projects"]),
+            "milestones": sorted(snap["milestones"]),
+            "legacy": snap["legacy"],
+        },
+        "departments": visible_depts(conn, member),
     }
 
 
@@ -190,16 +239,33 @@ def add_department():
 def members():
     limit, cursor = page_params()
     cond, args = ["m.active IS NOT NULL"], []
-    if g.member["role"] != "admin":
-        cond.append("m.dept_id=?")
-        args.append(g.member["deptId"])
+    if policy.is_plain_member():
+        # 普通成员只看自己（设计：不能靠列表拼出别人的职责）
+        cond.append("m.id=?")
+        args.append(g.member["id"])
+    elif not g.policy["can"]["manageMembers"]:
+        # 部门主管只看自己可管理的部门
+        depts = policy.readable_depts(g.db.connect())
+        if not depts:
+            raise ApiError(403, "FORBIDDEN", "没有可查看的成员范围")
+        cond.append("m.dept_id IN (" + ",".join("?" * len(depts)) + ")")
+        args.extend(depts)
     with g.db.read() as conn:
         rows = conn.execute(
             f"SELECT * FROM member m WHERE {' AND '.join(cond)} ORDER BY m.created_at, m.id LIMIT ?",
             (*args, limit),
         ).fetchall()
-    items = [{"id": r["id"], "version": r["version"], "display": r["display"], "role": r["role"],
-              "deptId": r["dept_id"], "active": bool(r["active"])} for r in rows]
+        items = []
+        for r in rows:
+            md = {"id": r["id"], "role": r["role"], "deptId": r["dept_id"]}
+            snap = policy.snapshot(conn, md)
+            duties = [{"duty": g_row["duty"],
+                       "scopeId": g_row["dept_id"] or g_row["project_id"] or g_row["milestone_id"],
+                       "endsAt": g_row["ends_at"]} for g_row in snap["grants"]]
+            items.append({"id": r["id"], "version": r["version"], "display": r["display"],
+                          "role": r["role"], "deptId": r["dept_id"], "defaultDeptId": r["dept_id"],
+                          "active": bool(r["active"]), "policyVersion": snap["policyVersion"],
+                          "duties": duties, "legacy": snap["legacy"]})
     return jsonify({"items": items})
 
 
@@ -216,13 +282,26 @@ def invite():
     data = body()
     login = text_field(data, "login", lo=2, hi=64, required=True)
     display = text_field(data, "display", lo=1, hi=64, required=True)
-    role = text_field(data, "role", lo=1, hi=16) or "member"
-    if role not in ("admin", "manager", "member"):
-        raise ApiError(422, "FIELD_INVALID", "角色只能是 admin / manager / member", field="role")
-    dept_id = text_field(data, "deptId", lo=1, hi=64)
+    preset = text_field(data, "preset", lo=2, hi=16) or text_field(data, "role", lo=1, hi=16) or "member"
+    dept_id = text_field(data, "defaultDeptId", lo=1, hi=64) or text_field(data, "deptId", lo=1, hi=64)
+    reason = text_field(data, "reason", lo=2, hi=300) or "邀请开通"
+    if preset not in policy.PRESETS:
+        raise ApiError(422, "FIELD_INVALID", "preset 只能是 member / manager / executive / admin", field="preset")
+    if preset in ("executive", "admin") and not policy.is_owner():
+        raise ApiError(403, "FORBIDDEN", "经营查看与账号管理员只能由企业所有者邀请")
     st = g.settings
     with g.db.write() as conn:
-        dept_id = dept_of(conn, dept_id)
+        if dept_id:
+            if conn.execute("SELECT 1 FROM dept WHERE id=?", (dept_id,)).fetchone() is None:
+                raise core.not_found("部门")
+            if not policy.sees_dept(dept_id):
+                raise core.not_found("部门")
+        elif preset in ("executive", "admin"):
+            # 公司级账号也要有默认归属部门（不是权限），取第一个部门或调用者的可写部门
+            row = conn.execute("SELECT id FROM dept ORDER BY id LIMIT 1").fetchone()
+            dept_id = row["id"]
+        else:
+            dept_id = dept_of(conn, None)
         if conn.execute("SELECT 1 FROM member WHERE login=?", (login,)).fetchone():
             raise ApiError(409, "DUPLICATE", "登录名已被使用", field="login")
         ws = conn.execute("SELECT * FROM workspace").fetchone()
@@ -232,17 +311,27 @@ def invite():
         if active + pending >= ws["seats"]:
             raise ApiError(409, "SEATS_EXCEEDED", "在用席位与未激活邀请已达上限")
         mid = core.new_id("mb")
+        legacy_role = {"member": "member", "manager": "manager", "admin": "admin"}.get(preset, "member")
+        if preset == "executive":
+            legacy_role = "admin"
         conn.execute("INSERT INTO member(id,login,display,dept_id,role,active,pass_hash,auth_epoch,version,created_at)"
                      " VALUES (?,?,?,?,?,1,NULL,1,1,?)",
-                     (mid, login, display, dept_id, role, core.utc(g.now)))
+                     (mid, login, display, dept_id, legacy_role, core.utc(g.now)))
+        # 初始授权：开着就生效，不做“无职责的账号”
+        if preset in policy.DUTY_DEPT:
+            policy.issue(conn, st, member_id=mid, duty=preset, dept_id=dept_id, issued_by=g.member["id"],
+                         reason=reason)
+        else:
+            policy.issue(conn, st, member_id=mid, duty=preset, issued_by=g.member["id"], reason=reason)
         raw = secrets.token_urlsafe(24)
         expires = g.now + timedelta(hours=TOKEN_HOURS)
         conn.execute("INSERT INTO session_token(digest,member_id,purpose,auth_epoch,last_at,expires_at)"
                      " VALUES (?,?,'invite',1,?,?)",
                      (core.digest(raw, st.secret), mid, core.utc(g.now), core.utc(expires)))
         core.write_audit(conn, st, actor=g.member["id"], dept=dept_id, action="invite", object_id=mid,
-                         request_id=g.request_id, result="ok", delta_keys=["login", "role", "deptId"])
-    return jsonify({"id": mid, "token": raw, "expiresAt": core.utc(expires)}), 201
+                         request_id=g.request_id, result="ok", delta_keys=["login", "preset", "deptId"])
+    return jsonify({"id": mid, "token": raw, "expiresAt": core.utc(expires),
+                    "preset": preset, "deptId": dept_id}), 201
 
 
 @bp.patch("/members/<mid>")
@@ -263,7 +352,7 @@ def update_member(mid: str):
         new_dept = data.get("deptId", row["dept_id"])
         new_role = data.get("role", row["role"])
         new_active = data.get("active", bool(row["active"]))
-        replacement = data.get("replacementId")
+        replacement = data.get("successorId") or data.get("replacementId")
         if new_role not in ("admin", "manager", "member"):
             raise ApiError(422, "FIELD_INVALID", "角色不合法", field="role")
         admins = conn.execute("SELECT count(*) c FROM member WHERE role='admin' AND active=1").fetchone()["c"]

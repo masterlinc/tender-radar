@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from flask import Blueprint, g, jsonify, request
 
-from . import core, rules
+from . import core, policy, rules
 from .app import (body, dept_of, idem_key, if_match, page_params, require_auth, text_field)
 from .core import ApiError
 
@@ -85,18 +85,17 @@ def load_project(conn, pid: str, *, dept_id: str | None = None):
     row = conn.execute("SELECT * FROM project WHERE id=?", (pid,)).fetchone()
     if row is None:
         raise core.not_found("项目")
-    if g.member["role"] != "admin" and row["dept_id"] != g.member["deptId"]:
+    # R1.1：本部门可见，或该项目有你的协作授权；其余一律 404（不泄露存在）
+    if not policy.can_view_project(conn, g.member, row):
         raise core.not_found("项目")
-    if g.member["role"] == "admin" and dept_id and row["dept_id"] != dept_id:
+    if dept_id and row["dept_id"] != dept_id:
         raise core.not_found("项目")
     return row
 
 
 def can_write(row) -> bool:
-    role = g.member["role"]
-    if role in ("admin", "manager"):
-        return True
-    return row["owner_id"] == g.member["id"]
+    """本部门主管、或有部门业务资格的负责人、或该项目有效协作授权。"""
+    return policy.can_edit_project(g.db.connect(), g.member, row)
 
 
 def need_write(row) -> None:
@@ -105,16 +104,24 @@ def need_write(row) -> None:
 
 
 def _policy_dept(conn) -> str:
+    """本次请求作用在哪个部门：明确传入优先；否则用唯一的可写部门；公司级必须指定。"""
     dept = request.args.get("deptId") or (body().get("deptId") if request.method != "GET" else None)
-    if g.member["role"] == "admin":
-        if not dept:
-            raise ApiError(422, "FIELD_INVALID", "管理员需指定部门", field="deptId")
-        if conn.execute("SELECT 1 FROM dept WHERE id=?", (dept,)).fetchone() is None:
+    writable = g.policy["writableDepts"]
+    if dept:
+        if g.policy["can"]["adminAll"] or g.policy["can"]["companyView"]:
+            if conn.execute("SELECT 1 FROM dept WHERE id=?", (dept,)).fetchone() is None:
+                raise core.not_found("部门")
+            return dept
+        if dept not in writable:
             raise core.not_found("部门")
         return dept
-    if dept and dept != g.member["deptId"]:
-        raise core.not_found("部门")
-    return g.member["deptId"]
+    if g.policy["can"]["companyView"] or g.policy["can"]["adminAll"]:
+        raise ApiError(422, "FIELD_INVALID", "请指定部门", field="deptId")
+    if not writable:
+        raise ApiError(403, "FORBIDDEN", "你还没有可写部门的职责，请联系主管授权")
+    if len(writable) == 1:
+        return writable[0]
+    raise ApiError(422, "FIELD_INVALID", "你有多个可写部门，请指定本次的部门", field="deptId")
 
 
 # ---------------- 今天 ----------------
@@ -202,7 +209,7 @@ def today():
             "SELECT m.*, p.title AS ptitle, p.dept_id AS pdept FROM milestone m JOIN project p ON p.id=m.project_id"
             " WHERE p.dept_id=? AND p.archived_at IS NULL AND m.state='confirmed'"
             " AND (p.owner_id=? OR ?='1') ORDER BY m.due_at", (dept, g.member["id"],
-                                                               "1" if g.member["role"] in ("manager", "admin") else "0")
+                                                               "1" if (g.policy["can"]["adminAll"] or g.policy["depts"].get(dept)) else "0")
         ).fetchall()
         overdue, due_today, upcoming = [], [], []
         for r in rows:
@@ -236,7 +243,7 @@ def today():
         verify = conn.execute(
             "SELECT id,title FROM project WHERE dept_id=? AND archived_at IS NULL AND verification='changed'"
             " AND (owner_id=? OR ?='1') ORDER BY updated_at DESC LIMIT 5",
-            (dept, g.member["id"], "1" if g.member["role"] in ("manager", "admin") else "0"),
+            (dept, g.member["id"], "1" if (g.policy["can"]["adminAll"] or g.policy["depts"].get(dept)) else "0"),
         ).fetchall()
         verify_items = [{"kind": "verify", "targetId": r["id"], "label": f"核对更正 {r['title']}",
                          "projectId": r["id"]} for r in verify]
@@ -406,7 +413,7 @@ def claim(pid: str):
     st = g.settings
     with g.db.write() as conn:
         row = conn.execute("SELECT * FROM project WHERE id=?", (pid,)).fetchone()
-        if row is None or (g.member["role"] != "admin" and row["dept_id"] != g.member["deptId"]):
+        if row is None or not policy.can_view_project(conn, g.member, row):
             raise core.not_found("项目")
         if row["version"] != version:
             raise ApiError(409, "VERSION_CONFLICT", "项目已被更新，请刷新后重试",
@@ -443,9 +450,12 @@ def assign(pid: str):
     st = g.settings
     with g.db.write() as conn:
         row = load_project(conn, pid)
-        if g.member["role"] == "member":
-            if row["owner_id"] != g.member["id"]:
-                raise ApiError(403, "FORBIDDEN", "只能转出自己负责的项目")
+        # R1.1：转派项目不改客户负责人；普通成员只能转出自己负责的项目
+        if not can_write(row):
+            raise ApiError(403, "FORBIDDEN", "只能转出自己负责或主管分派的项目")
+        if not (g.policy["can"]["adminAll"] or policy.is_manager_of(row["dept_id"])) \
+                and row["owner_id"] != g.member["id"]:
+            raise ApiError(403, "FORBIDDEN", "只能转出自己负责的项目")
         if row["version"] != version:
             raise ApiError(409, "VERSION_CONFLICT", "项目已被更新，请刷新后重试",
                            current_version=row["version"])
@@ -497,7 +507,7 @@ def transition(pid: str):
         if state in ("won", "lost") and not proof:
             raise ApiError(422, "FIELD_INVALID", "记录结果必须提供依据", field="proof")
         if row["state"] in FINAL:
-            if g.member["role"] not in ("manager", "admin"):
+            if not (g.policy["can"]["adminAll"] or policy.is_manager_of(row["dept_id"])):
                 raise ApiError(403, "FORBIDDEN", "结案后重开需要主管确认")
             if not reason:
                 raise ApiError(422, "FIELD_INVALID", "重开需要填写纠错原因", field="reason")
@@ -637,7 +647,7 @@ def batch():
     with g.db.write() as conn:
         for pid in ids:
             row = conn.execute("SELECT * FROM project WHERE id=?", (pid,)).fetchone()
-            if row is None or (g.member["role"] != "admin" and row["dept_id"] != g.member["deptId"]):
+            if row is None or not policy.can_view_project(conn, g.member, row):
                 results.append({"id": pid, "result": "not_found"})
                 continue
             if action == "dismiss":
