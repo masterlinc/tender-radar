@@ -13,6 +13,7 @@ from yundian.models import DailyReport
 from yundian.pipeline.filter import matches_keywords
 from yundian.pipeline.report import ReportBuilder
 from yundian.storage.db import Store
+from yundian.storage.paths import StorageError, resolve_storage, seen_db_for
 
 logger = logging.getLogger("yundian")
 
@@ -35,7 +36,7 @@ def run_daily(config: dict[str, Any]) -> DailyReport:
         if matches_keywords(i.title, config["keywords"], config.get("keyword_mode", "any"))
     ]
 
-    store = Store(config.get("db_path", DB_PATH_DEFAULT))
+    store = Store(seen_db_for(config))
     fresh = store.filter_new(filtered)
     report = DailyReport(
         date=datetime.now().strftime("%Y-%m-%d"),
@@ -102,10 +103,32 @@ def _start_feedback_listener(config: dict[str, Any]) -> None:
     logger.info("反馈监听已启动")
 
 
+def _run_db_migrate(config: dict[str, Any]) -> int:
+    """`--db-migrate`：建表、补列、合并遗留库、迁移前备份，结果打成一段 JSON。"""
+    import json
+
+    from yundian.storage.migrate import migrate
+
+    try:
+        report = migrate(config)
+    except StorageError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2))
+        return 1
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if not report["ok"]:
+        logger.error("迁移后仍缺表：%s", ", ".join(report["missing_tables"]))
+        return 1
+    logger.info("迁移完成，存储根：%s", report["storage"]["root"])
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     config = load_config("config.yaml")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    if "--db-migrate" in argv:
+        return _run_db_migrate(config)
 
     if "--now" in argv:
         run_daily(config)

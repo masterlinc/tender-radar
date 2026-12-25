@@ -1,0 +1,11 @@
+name = "radar-edge"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+account_id = "af58f49aabe76be45a3f9c360b630f9a"
+
+# 自定义域名：Cloudflare 会自动建 DNS 记录与证书，无需手工加 CNAME
+routes = [
+  { pattern = "radar.masterlinc.com", custom_domain = true }
+]
+
+workers_dev = false

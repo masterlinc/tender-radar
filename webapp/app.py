@@ -22,7 +22,21 @@ BASE = Path(__file__).parent
 # 引入系统模块（config / models / obsidian writer）
 sys.path.insert(0, str(BASE.parent / "src"))
 
-DB_PATH = BASE / "data" / "tasks.db"
+
+def _resolve_db_path(base: Path = BASE, cfg_loader=None) -> Path:
+    """业务库位置：走 config.yaml 的存储根；解析不出来时退回 webapp/data/tasks.db。"""
+    try:
+        from yundian.config import load_config
+        from yundian.storage.paths import resolve_storage
+
+        loader = cfg_loader or load_config
+        cfg = loader(base.parent / "config.yaml")
+        return resolve_storage(cfg, base_dir=base.parent).db_main
+    except Exception:
+        return base / "data" / "tasks.db"
+
+
+DB_PATH = _resolve_db_path()
 SEED_PATH = BASE / "data" / "tasks_seed.json"
 STATIC = BASE / "static"
 
@@ -43,44 +57,9 @@ def _load_obsidian_config():
 
 OBSIDIAN_VAULT, OBSIDIAN_SECTION = _load_obsidian_config()
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL,
-    dept TEXT NOT NULL,
-    sub TEXT DEFAULT '',
-    url TEXT DEFAULT '',
-    budget_raw TEXT DEFAULT '',
-    budget_val REAL,
-    deadline TEXT DEFAULT '',
-    buyer TEXT DEFAULT '',
-    qual TEXT DEFAULT '',
-    biddable INTEGER DEFAULT 0,
-    supplier TEXT DEFAULT '',
-    pub_date TEXT DEFAULT '',
-    status TEXT DEFAULT 'pending',
-    nature TEXT DEFAULT '投标机会',
-    remark TEXT DEFAULT '',
-    manual INTEGER DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS progress (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    task_id TEXT NOT NULL,
-    name TEXT DEFAULT '',
-    content TEXT NOT NULL,
-    ts TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    display_name TEXT DEFAULT '',
-    dept TEXT DEFAULT '',
-    role TEXT DEFAULT 'member',      -- admin / member
-    active INTEGER DEFAULT 1,
-    created_at TEXT NOT NULL
-);
-"""
+# 表结构统一由 yundian.storage.schema 提供，避免 webapp 与迁移命令各写一套
+from yundian.storage.schema import SCHEMA_ALL as SCHEMA, TASKS_V3_COLUMNS
+
 
 STATUSES = ["pending", "evaluating", "registered", "bid", "won", "abandoned"]
 STATUS_LABELS = {
@@ -128,6 +107,7 @@ def get_db():
 
 
 def init_db():
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     conn = get_db()
     conn.executescript(SCHEMA)
     # 旧库迁移：补充 nature / remark / manual 列
@@ -149,6 +129,10 @@ def init_db():
         conn.execute("ALTER TABLE tasks ADD COLUMN leader_id TEXT DEFAULT ''")
     if "leader_name" not in cols:
         conn.execute("ALTER TABLE tasks ADD COLUMN leader_name TEXT DEFAULT ''")
+    # v3.0：机会关联客户、阶段、报价与结果（与 --db-migrate 用同一份列定义）
+    for _name, _decl in TASKS_V3_COLUMNS:
+        if _name not in cols:
+            conn.execute(f"ALTER TABLE tasks ADD COLUMN {_name} {_decl}")
     conn.commit()
     count = conn.execute("SELECT COUNT(*) AS c FROM tasks").fetchone()["c"]
     if count == 0 and SEED_PATH.exists():
@@ -169,6 +153,30 @@ def init_db():
         conn.commit()
         print("[init] 已创建默认管理员 admin/admin123（请登录后修改密码）")
     conn.close()
+
+
+def _log_event(conn, entity: str, entity_id: str, type_: str, payload=None, actor: str = "") -> None:
+    """写事件流；事件写入失败不影响主流程（老库未迁移时也不报错）。"""
+    try:
+        from yundian.storage.events import record_event
+
+        record_event(conn, entity, entity_id, type_, payload, actor=actor or "")
+    except Exception:
+        pass
+
+
+def _link_customer(conn, task_id: str, buyer: str, dept: str, owner: str, actor: str = "") -> None:
+    """机会的采购单位沉淀成客户，并回填 tasks.customer_id。"""
+    try:
+        from yundian.storage.customers import ensure_customer
+
+        cid = ensure_customer(conn, buyer or "", dept=dept or "", owner=owner or "")
+        if cid:
+            conn.execute("UPDATE tasks SET customer_id = ? WHERE id = ?", (cid, task_id))
+            conn.commit()
+            _log_event(conn, "customer", cid, "opportunity_linked", {"task_id": task_id}, actor=actor)
+    except Exception:
+        pass
 
 
 def row_task(r: sqlite3.Row) -> dict:
@@ -268,6 +276,12 @@ def login_page():
 @require_admin
 def admin_page():
     return send_from_directory(STATIC, "admin.html")
+
+
+@app.route("/customers")
+@require_login
+def customers_page():
+    return send_from_directory(STATIC, "customers.html")
 
 
 @app.route("/report")
@@ -616,6 +630,11 @@ def api_create_task():
          (data.get("supplier") or "").strip(), now, "pending", nature, (data.get("remark") or "").strip()),
     )
     conn.commit()
+    user = current_user() or {}
+    actor = user.get("display_name") or user.get("username") or ""
+    _link_customer(conn, tid, (data.get("buyer") or "").strip(), (data.get("dept") or "").strip(),
+                   actor, actor=actor)
+    _log_event(conn, "task", tid, "task_created", {"title": title, "source": "manual"}, actor=actor)
     row = conn.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
     task = _enrich_task(row_task(row))
     task["progress"] = []
@@ -812,6 +831,7 @@ def api_add_progress(task_id: str):
         (task_id, name, content, ts),
     )
     conn.commit()
+    _log_event(conn, "task", task_id, "progress_added", {"content": content}, actor=name)
     obsidian_path = sync_obsidian(conn, task_id)
     conn.close()
     return jsonify({"ok": True, "progress": {"name": name, "content": content, "ts": ts}, "obsidian": obsidian_path})
@@ -825,10 +845,15 @@ def api_set_status(task_id: str):
     if status not in STATUSES:
         return jsonify({"error": f"无效状态: {status}"}), 400
     conn = get_db()
+    prev = conn.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
     cur = conn.execute("UPDATE tasks SET status=? WHERE id=?", (status, task_id))
     conn.commit()
     obsidian_path = None
     if cur.rowcount:
+        user = current_user() or {}
+        _log_event(conn, "task", task_id, "status_changed",
+                   {"from": prev["status"] if prev else "", "to": status},
+                   actor=user.get("display_name") or user.get("username") or "")
         obsidian_path = sync_obsidian(conn, task_id)
     conn.close()
     if cur.rowcount == 0:
@@ -893,6 +918,9 @@ def api_assign_task(task_id: str):
         obsidian_path = sync_obsidian(conn, task_id)  # 尽力同步，失败内部已捕获
     row = conn.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
     task = _enrich_task(row_task(row))
+    _log_event(conn, "task", task_id, "assigned",
+               {"owner": row["owner_name"], "leader": row["leader_name"],
+                "actor": (current_user() or {}).get("username", "")})
     conn.close()
     return jsonify({"ok": True, "task": task, "obsidian": obsidian_path})
 
@@ -930,6 +958,7 @@ def api_claim_task(task_id: str):
             (task_id, name, "✅ 已认领该项目", ts),
         )
         conn.commit()
+        _log_event(conn, "task", task_id, "claimed", {"owner": name}, actor=name)
         obsidian_path = sync_obsidian(conn, task_id)
     else:
         obsidian_path = None  # 已是主负责人，不重复写认领记录
@@ -1001,9 +1030,12 @@ def api_transfer_task(task_id: str):
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 from admin_routes import admin_bp, setup_admin
+from v3_routes import setup_v3, v3_bp
 
 setup_admin(sys.modules[__name__])
+setup_v3(sys.modules[__name__])
 app.register_blueprint(admin_bp)
+app.register_blueprint(v3_bp)
 
 
 if __name__ == "__main__":

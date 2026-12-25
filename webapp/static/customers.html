@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客户台账 · 标讯雷达</title>
+<style>
+  :root{--blue:#2563eb;--muted:#6b7280;--line:#e5e7eb;--bg:#f9fafb;--ink:#111827}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#111827;color:#f9fafb;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+  header h1{margin:0;font-size:17px;font-weight:600}
+  header .sub{font-size:12px;color:#9ca3af;margin-top:4px}
+  header a{color:#93c5fd;text-decoration:none;font-size:13px;margin-left:14px}
+  .wrap{padding:20px 24px;max-width:1400px;margin:0 auto}
+  .bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+  .btn{border:0;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;background:#f3f4f6;color:#374151}
+  .btn.blue{background:var(--blue);color:#fff}
+  input.search{border:1px solid var(--line);border-radius:6px;padding:7px 12px;font-size:13px;min-width:260px}
+  .layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .card h2{margin:0;padding:14px 16px;font-size:14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .card h2 small{color:var(--muted);font-weight:400}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+  th{background:#f8fafc;color:var(--muted);font-weight:500;font-size:12px}
+  tr.row{cursor:pointer}
+  tr.row:hover{background:#f8fafc}
+  tr.active{background:#eff6ff}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px}
+  .t-now{background:#fef3c7;color:#92400e}
+  .t-hot{background:#fee2e2;color:#991b1b}
+  .t-calm{background:#f1f5f9;color:#475569}
+  .muted{color:var(--muted);font-size:12px}
+  .panel{padding:14px 16px;font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .kpi{background:#f8fafc;border-radius:8px;padding:10px}
+  .kpi b{display:block;font-size:18px;margin-top:4px}
+  .tl{display:flex;flex-direction:column;gap:10px;max-height:320px;overflow:auto}
+  .tl .item{border-left:3px solid #dbeafe;padding-left:10px}
+  .tl .item b{font-size:13px}
+  .ct{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #eee}
+  .empty{color:var(--muted);padding:24px 16px;font-size:13px}
+  @media (max-width:1080px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏛 客户台账</h1>
+    <div class="sub">采购单位主数据 · 历史项目与中标 · 复购窗口 · 客户时间线</div>
+  </div>
+  <div>
+    <a href="/">返回看板</a>
+    <a href="/report">周会报表</a>
+  </div>
+</header>
+<div class="wrap">
+  <div class="bar">
+    <button class="btn blue" id="newBtn">＋ 新建客户</button>
+    <input class="search" id="kw" placeholder="搜索采购单位名称 / 别名">
+    <button class="btn" id="searchBtn">搜索</button>
+    <span class="muted" id="hint"></span>
+  </div>
+  <div class="layout">
+    <div class="card">
+      <h2><span>客户列表</span><small id="count"></small></h2>
+      <div id="listWrap"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="card">
+      <h2><span>客户详情</span><small id="detailName"></small></h2>
+      <div id="detailWrap"><div class="empty">左侧点选一家客户，这里显示汇总、联系人与时间线。</div></div>
+    </div>
+  </div>
+</div>
+<script>
+let currentId = null;
+
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function api(path, opts={}){
+  const res = await fetch(path, opts);
+  if(res.status===401){ location.href="/login"; throw new Error("未登录"); }
+  if(!res.ok){ const e = await res.json().catch(()=>({})); throw new Error(e.error||"请求失败"); }
+  return res.json();
+}
+
+function windowTag(w){
+  if(w==="临近"||w==="本月内") return `<span class="tag t-hot">${esc(w)}</span>`;
+  if(w==="下季度"||w==="明年") return `<span class="tag t-now">${esc(w)}</span>`;
+  return `<span class="tag t-calm">${esc(w||"—")}</span>`;
+}
+
+async function loadList(){
+  const kw = document.getElementById("kw").value.trim();
+  const q = kw ? `?keyword=${encodeURIComponent(kw)}` : "";
+  try{
+    const data = await api("/api/customers"+q);
+    const wrap = document.getElementById("listWrap");
+    document.getElementById("count").textContent = `${data.total} 家`;
+    if(!data.total){ wrap.innerHTML = `<div class="empty">还没有客户。新建机会时填了采购单位，系统会自动沉淀；也可以点左上「新建客户」。</div>`; return; }
+    wrap.innerHTML = `<table><thead><tr>
+        <th>采购单位</th><th>关系温度</th><th>历史项目</th><th>累计中标</th><th>复购窗口</th></tr></thead><tbody>
+      ${data.customers.map(c=>`<tr class="row ${c.id===currentId?"active":""}" data-id="${c.id}">
+        <td><b>${esc(c.name)}</b><div class="muted">${esc(c.region||"")}${c.dept?` · ${esc(c.dept)}`:""}${c.alias?` · 别名 ${esc(c.alias)}`:""}</div></td>
+        <td>${esc(c.temperature||"—")}</td>
+        <td>${c.projects||0}</td>
+        <td>${c.wins||0}${c.won_amount?` <span class="muted">/ ${Number(c.won_amount).toLocaleString()} 万</span>`:""}</td>
+        <td>${windowTag(c.window)}</td></tr>`).join("")}
+      </tbody></table>`;
+    wrap.querySelectorAll("tr.row").forEach(tr=> tr.onclick = ()=> openDetail(tr.dataset.id));
+  }catch(e){
+    document.getElementById("listWrap").innerHTML = `<div class="empty">加载失败：${esc(e.message)}</div>`;
+  }
+}
+
+async function openDetail(id){
+  currentId = id;
+  document.querySelectorAll("tr.row").forEach(tr=> tr.classList.toggle("active", tr.dataset.id===id));
+  const box = document.getElementById("detailWrap");
+  box.innerHTML = `<div class="empty">加载中…</div>`;
+  try{
+    const [detail, tl] = await Promise.all([api(`/api/customers/${id}`), api(`/api/customers/${id}/timeline`)]);
+    const c = detail.customer;
+    document.getElementById("detailName").textContent = c.name;
+    box.innerHTML = `<div class="panel">
+      <div class="kpis">
+        <div class="kpi">历史项目<b>${c.projects||0}</b></div>
+        <div class="kpi">累计中标<b>${c.wins||0}</b></div>
+        <div class="kpi">中标金额<b>${c.won_amount?Number(c.won_amount).toLocaleString()+" 万":"—"}</b></div>
+        <div class="kpi">复购窗口<b style="font-size:14px">${esc(c.window||"—")}</b></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn" id="renameBtn">改名 / 加别名</button>
+        <button class="btn" id="contactBtn">＋ 联系人</button>
+        <span class="muted">归口：${esc(c.dept||"—")} · 负责人：${esc(c.owner||"—")} · 地区：${esc(c.region||"—")}</span>
+      </div>
+      <h3 style="font-size:13px;margin:12px 0 6px">联系人</h3>
+      <div id="contacts">${detail.contacts.length? detail.contacts.map(x=>`<div class="ct">
+          <span><b>${esc(x.name)}</b> <span class="muted">${esc(x.title||"")}</span></span>
+          <span class="muted">${esc(x.phone||"未登记")} · 近期 ${esc((x.last_touch||"—").slice(0,10))}</span></div>`).join("")
+        : `<div class="muted">还没有联系人。电话默认脱敏显示，整号不落明文。</div>`}</div>
+      <h3 style="font-size:13px;margin:14px 0 6px">客户时间线</h3>
+      <div class="tl" id="tl">${tl.timeline.length? tl.timeline.map(ev=>{
+        const p = ev.payload || {};
+        const label = ({
+          task_created:"机会入库", opportunity:"机会入库", status_changed:"状态变更", progress_added:"跟进进展",
+          milestone_done:"节点完成", material_submitted:"材料已交", quote_added:"报价登记",
+          customer_created:"客户建档", customer_updated:"客户信息更新", contact_added:"新增联系人",
+          opportunity_linked:"机会关联", claimed:"认领", assigned:"指派", milestones_generated:"生成节点"
+        })[ev.type] || ev.type;
+        const desc = p.title || p.content || p.name || p.milestone || (p.from!==undefined? `${p.from||"?"} → ${p.to||"?"}`:"");
+        return `<div class="item"><b>${esc(label)}</b> <span class="muted">${esc((ev.at||"").slice(0,16))}</span>
+          <div class="muted">${esc(desc)}</div></div>`;
+      }).join("") : `<div class="muted">暂无事件。机会入库、状态变更、节点完成都会自动写入。</div>`}</div>
+    </div>`;
+    document.getElementById("renameBtn").onclick = ()=> renameCustomer(c);
+    document.getElementById("contactBtn").onclick = ()=> addContact(c.id);
+    await loadList();
+  }catch(e){
+    box.innerHTML = `<div class="empty">加载失败：${esc(e.message)}</div>`;
+  }
+}
+
+async function renameCustomer(c){
+  const name = prompt("新的采购单位名称", c.name);
+  if(name===null) return;
+  const alias = prompt("别名（同名单位的历史写法，可留空）", c.alias||"");
+  if(alias===null) return;
+  try{
+    await api(`/api/customers/${c.id}`, {method:"PUT", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name: name.trim(), alias: alias.trim()})});
+    openDetail(c.id);
+  }catch(e){ alert(e.message); }
+}
+
+async function addContact(cid){
+  const name = prompt("联系人姓名");
+  if(!name || !name.trim()) return;
+  const title = prompt("职务 / 归口（可留空）", "") || "";
+  const phone = prompt("电话（会加密存储，页面只显示脱敏）", "") || "";
+  try{
+    await api(`/api/customers/${cid}/contacts`, {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name: name.trim(), title: title.trim(), phone: phone.trim()})});
+    openDetail(cid);
+  }catch(e){ alert(e.message); }
+}
+
+async function createCustomer(){
+  const name = prompt("采购单位名称（与公告上的写法一致）");
+  if(!name || name.trim().length<2) return;
+  const region = prompt("地区（可留空）", "昆明") || "";
+  const dept = prompt("归口部门 / 我方事业部（可留空）", "信息化事业部") || "";
+  try{
+    const r = await api("/api/customers", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name: name.trim(), region: region.trim(), dept: dept.trim()})});
+    await loadList();
+    openDetail(r.customer.id);
+  }catch(e){ alert(e.message); }
+}
+
+document.getElementById("newBtn").onclick = createCustomer;
+document.getElementById("searchBtn").onclick = loadList;
+document.getElementById("kw").addEventListener("keydown", e=>{ if(e.key==="Enter") loadList(); });
+loadList();
+</script>
+</body>
+</html>

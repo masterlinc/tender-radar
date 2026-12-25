@@ -111,6 +111,7 @@ footer{margin-top:24px;text-align:center;color:var(--muted);font-size:12px}
   <div style="display:flex;align-items:center;gap:12px">
     <span id="who" style="font-size:13px;color:#e5e7eb"></span>
     <a id="adminLink" href="/admin" style="display:none;font-size:13px;color:#93c5fd;text-decoration:none">用户管理</a>
+    <a href="/customers" style="font-size:13px;color:#93c5fd;text-decoration:none">🏛 客户</a>
     <a href="/report" style="font-size:13px;color:#93c5fd;text-decoration:none">📊 周会报表</a>
     <button id="logoutBtn" style="background:transparent;border:1px solid #4b5563;color:#e5e7eb;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer">退出</button>
   </div>
@@ -119,6 +120,7 @@ footer{margin-top:24px;text-align:center;color:var(--muted);font-size:12px}
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div class="actions-row">
       <button class="btn btn-blue" id="addBtn">＋ 添加业务机会</button>
+      <a class="navlink" href="/customers" style="margin-left:12px;color:#2563eb;text-decoration:none;font-size:13px">🏛 客户台账</a>
       <a class="navlink" href="/report" style="margin-left:12px;color:#2563eb;text-decoration:none;font-size:13px">📊 周会报表</a>
     </div>
   </div>
@@ -226,6 +228,15 @@ footer{margin-top:24px;text-align:center;color:var(--muted);font-size:12px}
           <select id="dm_status" class="status"></select>
           <button class="btn btn-blue" id="dm_status_btn">保存状态</button>
         </div>
+      </div>
+      <div class="dm-sec" id="dm_deal">
+        <div class="dm-k" style="display:flex;justify-content:space-between;align-items:center">
+          <span>成单进度</span>
+          <button class="btn" id="dm_ms_gen" style="padding:3px 10px;font-size:12px;background:#eef2ff;color:#3730a3">按截止日生成七个节点</button>
+        </div>
+        <div id="dm_ms" class="dm-prog">加载中…</div>
+        <div class="dm-k" style="margin-top:4px">材料清单 <span id="dm_mat_sum" style="color:var(--muted);font-weight:400"></span></div>
+        <div id="dm_mat" class="dm-prog">加载中…</div>
       </div>
       <div class="dm-sec">
         <div class="dm-k">跟进进展</div>
@@ -731,6 +742,7 @@ function fillDetail(id){
   const prog = (t.progress||[]).map(p=>`<div class="fitem"><span class="who">${esc(p.name||"匿名")}</span><span class="ts">${esc(p.ts)}</span><br>${esc(p.content)}</div>`).join("")
     || '<div style="color:#9ca3af;font-size:12px">暂无进展反馈</div>';
   document.getElementById("dm_progress").innerHTML = prog;
+  loadDeal(id);
   return true;
 }
 function openDetail(id){
@@ -788,6 +800,74 @@ async function saveEdit(){
     await load();
     if(fillDetail(detailId)) alert("✅ 修改已保存");
   }catch(e){ err.textContent = e.message; }
+}
+
+async function loadDeal(id){
+  const msBox = document.getElementById("dm_ms");
+  const matBox = document.getElementById("dm_mat");
+  const sum = document.getElementById("dm_mat_sum");
+  const genBtn = document.getElementById("dm_ms_gen");
+  genBtn.onclick = async ()=>{
+    try{ await api(`/api/tasks/${id}/milestones/generate`, {method:"POST"}); loadDeal(id); }
+    catch(e){ alert("生成失败：" + e.message); }
+  };
+  try{
+    const [ms, mat] = await Promise.all([
+      api(`/api/tasks/${id}/milestones`),
+      api(`/api/tasks/${id}/materials`)
+    ]);
+    if(!ms.milestones.length){
+      msBox.innerHTML = `<div style="color:var(--muted);font-size:13px">还没生成节点。点右上按钮按投标截止日生成七个节点。</div>`;
+    }else{
+      msBox.innerHTML = ms.milestones.map(m=>{
+        const state = m.done
+          ? `<span style="color:var(--green,#059669);font-weight:600">已完成</span>`
+          : (m.overdue ? `<span style="color:var(--red);font-weight:700">逾期 ${m.overdue_days} 天</span>`
+                       : `<span style="color:var(--muted)">${m.days_left!=null?`剩 ${m.days_left} 天`:"待办"}</span>`);
+        const ev = m.evidence_id ? `<div style="font-size:12px;color:var(--muted)">证据：${esc(m.evidence_id)}</div>` : "";
+        const act = m.done
+          ? `<button class="btn" data-ms-undo="${m.id}" style="padding:2px 8px;font-size:12px;background:#f3f4f6;color:#374151">撤销</button>`
+          : `<button class="btn btn-blue" data-ms-done="${m.id}" style="padding:2px 8px;font-size:12px">勾选完成</button>`;
+        return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;border-bottom:1px dashed #e5e7eb;padding-bottom:6px">
+          <div><b>${esc(m.label)}</b> ${state}
+            <div style="font-size:12px;color:var(--muted)">应于 ${esc(m.due_at||"—")} 前</div>${ev}</div>
+          <div>${act}</div></div>`;
+      }).join("");
+      msBox.querySelectorAll("[data-ms-done]").forEach(b=> b.onclick = ()=> completeMilestone(b.dataset.msDone, id));
+      msBox.querySelectorAll("[data-ms-undo]").forEach(b=> b.onclick = async ()=>{
+        try{ await api(`/api/milestones/${b.dataset.msUndo}/undo`, {method:"POST"}); loadDeal(id); }
+        catch(e){ alert(e.message); }
+      });
+    }
+    const st = mat.stats || {common_done: mat.done, common_total: mat.total, extra: 0};
+    sum.textContent = `常用 ${st.common_done} / ${st.common_total}` + (st.extra ? ` · 补充 ${st.extra} 项` : "");
+    matBox.innerHTML = mat.materials.map(m=>{
+      const mark = m.done ? `<span style="color:var(--green,#059669)">✓</span>` : `<span style="color:#9ca3af">○</span>`;
+      const act = m.done ? "" : `<button class="btn" data-mat="${m.name}" style="padding:2px 8px;font-size:12px;background:#f3f4f6;color:#374151">标记已交</button>`;
+      return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <div>${mark} ${esc(m.name)}${m.done?` <span style="font-size:12px;color:var(--muted)">${esc(m.uploaded_at)}</span>`:""}</div><div>${act}</div></div>`;
+    }).join("");
+    matBox.querySelectorAll("[data-mat]").forEach(b=> b.onclick = ()=> submitMaterial(b.dataset.mat, id));
+  }catch(e){
+    msBox.textContent = "成单数据加载失败：" + e.message;
+    matBox.textContent = "";
+  }
+}
+
+async function completeMilestone(mid, taskId){
+  const evidence = prompt("勾选节点必须关联证据，例如：报名回执截图 2026-12-20");
+  if(evidence===null) return;
+  if(!evidence.trim()){ alert("证据不能为空"); return; }
+  try{ await api(`/api/milestones/${mid}/done`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({evidence: evidence.trim()})}); loadDeal(taskId); }
+  catch(e){ alert(e.message); }
+}
+
+async function submitMaterial(name, taskId){
+  const evidence = prompt(`「${name}」的证据（扫描件、截图说明或文件路径）`);
+  if(evidence===null) return;
+  if(!evidence.trim()){ alert("证据不能为空"); return; }
+  try{ await api(`/api/tasks/${taskId}/materials`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({name, evidence: evidence.trim()})}); loadDeal(taskId); }
+  catch(e){ alert(e.message); }
 }
 
 function closeDetail(){

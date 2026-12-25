@@ -20,6 +20,8 @@ DEFAULTS: dict[str, Any] = {
     "obsidian": {"vault_path": "", "section": "03-业务与项目/运营管理专区", "auto_write": True},
     "feedback": {"followup_patterns": ["跟进", "关注", "值得", "不错", "联系", "报名", "去看看"], "llm_enhance": False},
     "schedule": {"time": "08:30"},
+    # v3.0 存储布局：根为空时取用户目录下的 tenderradar
+    "storage": {"root": "", "db_main": "tender.db", "seen_db": "seen.db", "files": "files", "backup": "backup", "legacy": []},
 }
 
 
@@ -44,6 +46,8 @@ def load_config(path: str | Path) -> dict[str, Any]:
     with open(path, "r", encoding="utf-8") as f:
         user_cfg = yaml.safe_load(f) or {}
     cfg = _deep_merge(DEFAULTS, user_cfg)
+    # 记下配置文件位置：存储根等相对路径以此为基准，不依赖启动时的当前目录
+    cfg["_config_path"] = str(path.resolve())
     # 环境变量可覆盖 webhook（敏感项）
     if os.getenv("WECOM_WEBHOOK_URL"):
         cfg["wecom"]["webhook_url"] = os.environ["WECOM_WEBHOOK_URL"]

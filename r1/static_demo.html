@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>标讯雷达 · 投标跟进助手｜体验版</title>
+<style>
+:root{--ink:#122746;--muted:#566b82;--blue:#1559c8;--blue2:#0f45a1;--line:#dfe6ef;--soft:#eff5ff;--green:#10705e;--orange:#a13b08;--paper:#fff;--bg:#f4f7fb;--shadow:0 2px 5px #17365b05;--r:17px}
+*{box-sizing:border-box}html{overflow-y:scroll}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.56 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}body:has(dialog[open]){overflow:hidden}h1,h2,h3,p,blockquote{margin:0}h1,h2,h3,strong,b{font-weight:650}h1{font-size:27px;letter-spacing:-.7px}h2{font-size:19px;line-height:1.4}h3{font-size:17px;line-height:1.45}button,input,textarea{font:inherit;color:inherit}button{display:inline-flex;gap:7px;justify-content:center;align-items:center;background:none;cursor:pointer;border:0;padding:0;min-height:40px;line-height:1.4;text-align:center;flex:none}button:disabled{opacity:.4;cursor:default}button:hover{color:var(--blue)}:focus-visible{outline:3px solid #6d9df0;outline-offset:3px}svg{display:block;flex:none}input,textarea{width:100%;border:1px solid #bac9dd;border-radius:10px;font-size:16px;padding:12px;background:white;min-width:0}button,input,textarea{-webkit-tap-highlight-color:transparent;touch-action:manipulation}textarea{display:block;resize:vertical}a{color:var(--blue)}p,.wrap,h3,h2{overflow-wrap:anywhere}
+.shell{max-width:1160px;margin:0 auto;padding:0 32px}.flex,.between,.brand,.top,.act,.nav,.link,.meta,.hint,.tag,.btn,.ghost,.quiet,.label,.eyebrow{display:flex;align-items:center;gap:9px}.wrap{flex-wrap:wrap}.between{justify-content:space-between}.top{height:76px;gap:42px}.bar{background:#fff;border-bottom:1px solid var(--line)}.brand{font-size:21px;font-weight:750;gap:10px;letter-spacing:.2px}.brand:hover{color:var(--ink)}.nav{gap:14px;height:100%}.nav button{height:100%;position:relative;gap:7px;font-size:15px;color:var(--muted);padding:0 11px;font-weight:550}.nav button[aria-current]{color:var(--blue);font-weight:700}.nav button[aria-current]:after{content:"";position:absolute;bottom:-1px;height:3px;left:8px;right:8px;background:var(--blue);border-radius:4px}.nav button:hover,.link:hover,.quiet:hover{color:var(--blue2)}.tools{margin-left:auto;gap:18px}.tools .quiet{font-size:13px;gap:4px}.tools .ghost{font-size:14px}.count{font-size:.78em;font-weight:600;min-width:22px;text-align:center;padding:2px 6px;color:var(--blue);background:var(--soft);border-radius:7px}
+.btn,.ghost,.quiet,.link{font-size:14px;font-weight:550;border-radius:10px;min-height:42px;white-space:nowrap}.btn,.ghost{padding:0 17px}.btn{color:white;background:var(--blue);box-shadow:0 1px 2px #124eaa18}.btn:hover{background:var(--blue2);color:white}.ghost{color:var(--blue);border:1px solid #c6d8ef;background:#fff}.ghost:hover{background:var(--soft);border-color:#9abbe6}.quiet{color:var(--muted)}.link{color:var(--blue);gap:4px}.small,.meta,.hint,.label{font-size:13px;color:var(--muted)}.small{line-height:1.65}.quiet:active,.ghost:active,.btn:active{transform:translateY(1px)}.iconbtn{border-radius:50%;min-width:42px;min-height:42px;color:var(--muted)}.iconbtn:hover{background:var(--soft)}
+main.shell{padding-bottom:40px}.intro{margin:28px 0 17px}.intro .date{font-size:14px;color:var(--muted);font-weight:450}.intro>div{align-items:baseline;gap:15px}.sync{min-height:36px;gap:6px;font-size:13px;color:var(--muted);font-weight:450}.ok{color:var(--green)}.warning{background:#fff6e8;border:1px solid #efd4a5;color:#823c0d;border-radius:12px;padding:11px 17px;display:flex;gap:10px;align-items:flex-start;margin-bottom:17px;font-size:14px;text-align:left;min-height:44px;width:100%;justify-content:flex-start}.warning svg{margin-top:1px}.warning:hover{color:#602609}.warning svg:last-child{margin-left:auto}
+.panel,.urgent{background:#fff;border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0}.urgent{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:27px;min-height:172px;padding:26px 32px;background:linear-gradient(106deg,#fff 15%,#f6faff 60%,#ecf4ff);border-color:#c6daf5}.dial{position:absolute;z-index:-1;pointer-events:none;right:-15px;top:50%;transform:translateY(-50%);width:355px;opacity:.9}.clock{min-width:128px;display:flex;flex-direction:column;align-items:center;color:var(--orange);padding:5px 26px 4px 0;border-right:1px solid #d6e2f3;gap:4px}.clock span{font-size:14px;display:flex;align-items:center;gap:6px;font-weight:600}.clock b{font-size:37px;letter-spacing:-1.1px;line-height:1.25}.urgent h2{font-size:22px;margin:3px 0 6px;letter-spacing:-.35px}.urgent .meta{font-size:14px}.urgent .lead{flex:1}.urgent .title{font-size:14px;color:#425b76;font-weight:500;min-height:28px}.urgent .act{margin-left:auto;align-items:center;display:flex;flex-direction:column;gap:3px}.urgent .btn{min-height:46px;padding:0 22px;font-size:15px}.urgent .link{min-height:34px}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,32%);gap:22px;align-items:start;margin-top:22px}.stack{display:grid;gap:18px;min-width:0}.panelHead{padding:17px 23px;min-height:67px}.panelHead .link,.panelHead .quiet{min-height:34px;font-size:13px}.item{padding:22px 23px 19px;border-top:1px solid #e7ecf3}.list>.item:first-child{border-top:0}.itemTop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.title{text-align:left;min-height:0;flex:initial;line-height:1.5;font-weight:650;font-size:17px;overflow-wrap:anywhere}.amount{white-space:nowrap;flex:none;font-size:16px;color:#284262;font-weight:650;line-height:1.6}.amount small{font-size:13px;font-weight:500}.meta{gap:8px;flex-wrap:wrap}.meta span{display:inline-flex;align-items:center;gap:5px}.meta span+span{border-left:1px solid #d6dfe9;padding-left:9px;line-height:1.05}.item .meta{margin-top:7px}.hint{margin-top:13px;gap:7px;font-size:14px;color:#344b65;align-items:flex-start}.hint svg{margin-top:2px;color:#64809d}.item .bottom{margin-top:13px}.tag{font-size:12px;display:inline-flex;min-height:25px;padding:3px 8px;line-height:1.4;font-weight:550;color:#36577d;background:#f0f4fa;border-radius:6px;gap:4px}.tag.green{color:var(--green);background:#e7f7f1}.tag.orange{color:var(--orange);background:#fff1df}.tag.blue{color:var(--blue);background:var(--soft)}.act{gap:16px}.act .ghost{min-height:38px;padding:0 14px}.act .quiet{min-height:38px}.hot{color:var(--orange)!important}
+.side{padding:0 21px}.side .panelHead{padding:17px 0 11px}.side .panelHead h2{font-size:17px}.agenda{width:100%;min-height:78px;align-items:flex-start;justify-content:flex-start;padding:15px 0;gap:15px;border-top:1px solid #e8edf3;text-align:left}.agenda>span{min-width:0}.agenda .day{min-width:50px;color:#375679;font-weight:600;line-height:1.45;font-size:14px}.agenda small{font-size:13px;color:var(--muted);font-weight:450;display:block;margin-top:4px}.agenda b{font-size:15px;font-weight:600;display:block}.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.side .empty{padding:12px 0 28px}.summary{color:#455d78;font-size:14px;margin:0 0 16px}.side .summary{line-height:1.8}.summary b{color:var(--ink)}.last{border-top:1px solid var(--line);padding:12px 0;gap:12px;font-size:14px;align-items:flex-start}.last>.small{flex:none}.foot{margin:19px auto 0;text-align:center;font-size:12px;color:var(--muted);padding:4px 8px}
+.search{position:relative;flex:1;min-width:170px}.search svg{position:absolute;top:50%;left:14px;transform:translateY(-50%);color:#647993}.search input{padding:11px 15px 11px 44px;border-color:#d7e0ea;line-height:1.45}.filters{gap:8px;flex-wrap:wrap;padding:15px 0 20px}.pill{min-height:38px;font-size:14px;padding:5px 14px;background:white;border:1px solid var(--line);border-radius:24px;color:#39506b}.pill[aria-pressed=true]{background:#e8f1ff;color:var(--blue2);border-color:#a4c6fc;font-weight:600}.empty{text-align:center;padding:44px 22px;display:grid;justify-items:center;gap:10px;color:var(--muted);font-size:14px}.empty h3{color:var(--ink)}.empty>svg{color:#5d88c7}.onboard{padding:24px 26px;background:#edf5ff;border-color:#cfdef5}.onboard p{margin-top:6px;color:#445e7e;font-size:14px}.onboard .filters{padding-bottom:0}.onboard .pill{min-height:42px}.onboard+section{margin-top:19px}.recap{padding:20px 23px;display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}.recap p{margin-top:4px}.recap .ghost{flex:none}
+dialog{width:min(510px,94vw);max-height:91dvh;border:0;border-radius:20px;color:var(--ink);box-shadow:0 18px 80px #06152d35;padding:0;overscroll-behavior:contain}dialog::backdrop{background:#0b1d395e;backdrop-filter:blur(2px)}.dhead{position:sticky;top:0;z-index:2;background:white;padding:13px 17px 13px 24px;border-bottom:1px solid var(--line)}.dhead h2{font-size:18px}.body{padding:21px 24px 24px}.body h3{font-size:19px;margin:8px 0}.body p{font-size:14px;color:#475c73;line-height:1.75}.body h4{font-size:15px;margin:22px 0 8px}.details{margin:17px 0 12px;border-radius:12px;background:#f5f8fc;padding:7px 16px;list-style:none}.details li{display:flex;align-items:baseline;gap:16px;padding:8px 0;line-height:1.5;font-size:14px;overflow-wrap:anywhere}.details li span{color:var(--muted);flex:none;min-width:60px}.details li+li{border-top:1px solid #e0e7ef}.body .btn,.body .ghost{min-height:46px}.dfoot{background:white;position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;padding:15px 24px max(15px,env(safe-area-inset-bottom));border-top:1px solid var(--line);gap:12px}.dfoot>.btn,.dfoot>.ghost{min-height:46px;flex:auto}.dfoot>.quiet{min-width:64px}.body textarea{margin:10px 0;line-height:1.6}.choice{display:flex;flex-direction:column;gap:10px;margin-top:15px}.choice button{min-height:50px;justify-content:flex-start;white-space:normal;text-align:left;padding:10px 14px}.choice button svg:last-child{margin-left:auto}.choice button[aria-pressed=true]{background:#ecf5ff;border-color:var(--blue)}.choice .option{font-size:15px;font-weight:600;color:var(--ink)}.choice .small{display:block;font-weight:400;font-size:13px;padding-top:3px}.choice button span{min-width:0}.body .quiet,.body .link{font-size:14px}.line{height:1px;background:var(--line);margin:20px 0 13px}blockquote{font-size:14px;margin:8px 0 14px;color:#354c66;white-space:pre-wrap;overflow-wrap:anywhere;padding:13px 16px;border-left:3px solid #b6cff7;background:#f4f8ff;border-radius:0 10px 10px 0}.body .last{font-size:14px;gap:12px;overflow-wrap:anywhere}.body .last time{font-size:13px;color:var(--muted);min-width:76px;flex:none}.body .last div{min-width:0}.body .last b{display:block}.body .last button{width:auto;margin-left:auto}.message{position:fixed;left:50%;transform:translateX(-50%);bottom:30px;background:#102a48;color:#fff;font-size:14px;max-width:min(460px,94%);width:max-content;display:flex;align-items:center;border-radius:11px;padding:10px 18px;gap:20px;z-index:30;box-shadow:0 4px 12px #15345522}.message:empty{display:none}.message button{color:#abdaff;font-weight:600;min-height:36px}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+@media(max-width:930px){.shell{padding:0 21px}.top{gap:20px}.nav{gap:4px}.nav button{padding:0 9px}.tools{gap:12px}.grid{grid-template-columns:minmax(0,1fr) 280px;gap:16px}.urgent{padding:23px 22px;gap:19px}.clock{min-width:105px;padding-right:17px}.clock b{font-size:31px}.urgent h2{font-size:20px}.item{padding:19px}.panelHead{padding:14px 19px}.item .bottom{flex-wrap:wrap;gap:10px}.item .act{margin-left:auto}.agenda{gap:10px}.tools .ghost{padding:0 12px}}
+@media(max-width:780px){.top{height:64px;gap:10px}.brand{font-size:18px;gap:7px}.brand svg{width:31px;height:31px}.nav{position:fixed;z-index:15;bottom:0;left:0;right:0;height:auto;padding:3px 0 max(3px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff;box-shadow:0 -3px 12px #11274d06}.nav button{flex:1;min-height:57px;font-size:12px;flex-direction:column;gap:3px;height:auto}.nav button[aria-current]:after{display:none}.nav svg{width:22px;height:22px}.shell{padding:0 15px}.grid{grid-template-columns:minmax(0,1fr);margin-top:16px;gap:16px}.tools .ghost,.tools .quiet{min-height:44px}.tools .ghost{gap:4px;padding:0 10px}.tools .quiet{font-size:13px}.tools{gap:10px}.intro{margin:18px 0 13px}.intro>div{gap:9px}.intro h1{font-size:23px}.intro .date{font-size:13px}.sync{font-size:12px;gap:4px;min-height:44px}.urgent{padding:20px;gap:10px;align-items:flex-start;flex-direction:column}.clock{border:0;min-width:0;padding:0;flex-direction:row;align-items:center;gap:7px}.clock b{font-size:20px;letter-spacing:0}.clock span{font-size:15px}.urgent .act{flex-direction:row;justify-content:space-between;width:100%;gap:11px;margin:4px 0 0}.urgent .btn{padding:0 18px;order:2}.urgent .title{font-size:14px;min-height:24px}.urgent .link{min-height:44px}.urgent h2{font-size:20px;margin:1px 0 6px}.urgent .meta{font-size:13px}.dial{opacity:.5;right:-142px;width:320px}.item{padding:17px 16px}.panelHead{padding:11px 16px;min-height:62px}.panelHead h2{font-size:17px}.panelHead .link,.panelHead .quiet,.act .ghost,.act .quiet,.pill,.quiet,.link{min-height:44px}.item .title{font-size:16px}.itemTop{gap:9px;flex-wrap:wrap}.item .hint{margin-top:11px}.itemTop .amount{font-size:14px}.item .meta{gap:7px}.meta span+span{border:none;padding:0;line-height:inherit}.bottom .act{gap:13px}.hint{font-size:14px}.item .bottom{margin-top:11px}.tools .quiet .wide,.wide{display:none}.item .bottom .tag{max-width:45%}.onboard{padding:17px}.onboard .filters{gap:6px;padding-top:12px}.pill{padding:3px 12px;font-size:13px}.recap{align-items:flex-start;flex-direction:column;padding:17px;gap:13px}.body{padding:17px 18px}.dhead{padding:10px 12px 10px 18px}.dfoot{padding-left:18px;padding-right:18px;gap:9px}.dfoot .btn,.dfoot .ghost{padding:0 13px}dialog{margin:auto 0 0;width:100%;max-width:none;border-radius:20px 20px 0 0;max-height:90dvh}main.shell{padding-bottom:calc(94px + env(safe-area-inset-bottom))}.message{bottom:calc(80px + env(safe-area-inset-bottom));padding:8px 14px}.warning{font-size:13px;padding:12px}.tag{font-size:12px}.body .last time{min-width:67px}.panelHead .flex{gap:6px}}
+@media(max-width:370px){.tools .ghost{padding:0 7px}.shell{padding-left:11px;padding-right:11px}.tools{gap:6px}.tools .quiet{font-size:12px}.brand{gap:5px;font-size:17px}.intro .date{font-size:12px}.top .brand svg{width:27px}.sync svg:last-child{display:none}.item .bottom .tag{max-width:100%}.bottom .act{margin-left:auto}.body .details{padding:6px 12px}.dfoot{gap:7px}.dfoot .btn,.dfoot .ghost{padding:0 10px}}
+/* 客户视图 */
+.crmSwitch{display:flex;align-items:center;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.crmSwitch .link{margin-left:auto}
+.seg{display:flex;background:#e6edf7;padding:4px;border-radius:12px;gap:3px}
+.seg button{min-height:37px;min-width:97px;padding:0 13px;color:#49617c;font-weight:550;border-radius:9px;font-size:14px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 4px #18396516}
+.crmGrid{display:grid;grid-template-columns:minmax(290px,32%) minmax(0,1fr);align-items:start;gap:20px}
+.crmList{overflow:hidden}.crmFind{padding:17px 16px 12px}
+.crmFind .search input{font-size:14px;padding-top:10px;padding-bottom:10px;background:#f7f9fc;border:1px solid #e1e8f3}
+.crmFind .filters{padding:12px 0 0;gap:5px}.crmFind .pill{min-height:33px;padding:3px 10px;font-size:13px}
+.customer{flex-direction:column;width:100%;align-items:stretch;text-align:left;padding:19px 18px 18px;border-top:1px solid #e8eef6;gap:7px;border-left:3px solid transparent}
+.customer[aria-pressed=true]{border-left-color:var(--blue);background:#edf4ff}
+.customer:hover{background:#f4f8ff}.customer b{font-size:16px;overflow-wrap:anywhere}.customer .tag{flex:none}
+.customer .small{display:block;min-width:0;font-size:13px}.customer .between{min-width:0}
+.crmCard{padding:24px 25px 19px;overflow-wrap:anywhere}.crmTop{align-items:flex-start;gap:14px}
+.crmTop .meta{margin-top:6px}.crmTop h2{font-size:22px}.crmTop .btn{margin-top:3px}
+.blockmark{width:48px;height:48px;display:grid;place-items:center;background:#e9f1ff;color:var(--blue);border-radius:14px;flex:none}
+.crmNumbers{display:flex;gap:19px;margin:22px 0 20px;padding:14px 0 15px;border-block:1px solid #e6ecf4}
+.crmNumbers span{flex:1;font-size:13px;color:var(--muted);padding-left:19px;border-left:1px solid #e1e8f1}
+.crmNumbers span:first-child{padding-left:0;border:0}.crmNumbers b{display:block;font-size:23px;color:var(--ink);line-height:1.4;margin-top:4px;font-weight:650}.crmNumbers b small{font-size:13px;font-weight:500}
+.plan{padding:14px 16px;border-radius:12px;background:#f1f6fd;margin:13px 0;gap:12px;align-items:center;display:flex;justify-content:space-between}
+.plan.due{background:#fff5e9}.plan .small{font-weight:600}.plan p{font-size:15px;margin-top:4px;font-weight:550}.plan .act{gap:13px}
+.plan .ghost{background:#fff;border:1px solid #dde4ee}.crmCard h3{font-size:16px}
+.chunk{margin-top:17px}.chunk>.between{margin-bottom:3px;min-height:38px}
+.chunk .link,.chunk .quiet{min-height:36px;font-size:13px}
+.crmRow{width:100%;text-align:left;justify-content:flex-start;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid #ebeff4;padding:11px 0}
+.crmRow:last-child{border-bottom:0}.crmRow>.tag,.crmRow>svg{flex:none}.crmRow .text{flex:1;overflow-wrap:anywhere;font-size:14px;font-weight:550}.crmRow .small{display:block;margin-top:3px;font-weight:400}
+.crmSig{background:#eef9f5;border-radius:12px;margin-top:15px;padding:14px 16px;color:#0a624f}
+.crmSig .link{color:#066553;min-height:34px}.crmSig p{font-size:14px;margin:4px 0}.people{display:flex;flex-wrap:wrap;gap:9px}
+.people button{border-radius:10px;border:1px solid var(--line);text-align:left;justify-content:flex-start;background:white;padding:9px 13px;font-size:14px;overflow-wrap:anywhere;flex:initial;max-width:100%}.people .small{font-size:12px}.people svg{color:var(--blue)}.people span{min-width:0}
+.history{margin:8px 0}.event{display:grid;grid-template-columns:74px minmax(0,1fr);gap:13px;font-size:14px;line-height:1.6}
+.event time{font-size:13px;color:var(--muted);padding-top:1px}
+.event section{padding:0 0 18px 17px;border-left:1px solid #dbe4ef;position:relative;overflow-wrap:anywhere}
+.event section:before{content:"";height:8px;width:8px;position:absolute;top:7px;left:-4px;background:#9eb8df;box-shadow:0 0 0 3px white;border-radius:50%}
+.event:first-child section:before{background:var(--blue)}.event:last-child section{border-left-color:transparent;padding-bottom:0}
+.crmLine{padding:10px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}.crmLine .link{white-space:normal;max-width:100%;text-align:left;overflow-wrap:anywhere;min-height:32px}
+.crmAsk label,.crmAsk summary{display:block;font-size:14px;color:var(--muted);margin:14px 0 7px}.crmAsk summary{cursor:pointer}
+.crmAsk .filters{padding:3px 0 8px}.crmAsk .pill{padding:4px 12px}.crmAsk input{max-width:100%}.crmAsk button{overflow-wrap:anywhere}
+.crmBack{display:none}.onHome{margin-top:18px;padding:14px 22px}.onHome h2{font-size:17px}.onHome .plan{margin:10px 0 3px}.onHome .plan b{display:block;font-size:15px}.onHome .plan p{font-size:14px;font-weight:400}
+@media(max-width:950px){.crmGrid{gap:13px}.crmCard{padding:19px}.crmTop .blockmark{display:none}.crmTop h2{font-size:19px}.crmNumbers{gap:11px}.crmNumbers span{padding-left:12px}.plan{flex-wrap:wrap}.crmFind{padding:14px 12px}.crmFind .pill{padding:4px 9px}.crmRow{gap:8px}}
+@media(max-width:780px){.crmGrid{display:block}.crmGrid.isDetail .crmList,.crmGrid:not(.isDetail) .crmCard{display:none}.crmBack{display:flex;margin-bottom:10px;justify-content:flex-start;min-height:38px}
+.crmFind .search input{font-size:16px}.crmCard{padding:10px 15px 19px}.crmTop{gap:9px;align-items:center}.crmTop .meta{font-size:12px;gap:5px}.crmTop .btn{padding:0 11px}.crmTop .btn svg{display:none}.crmTop h2{font-size:18px}
+.crmSwitch{gap:5px;margin-bottom:13px}.seg button{min-width:0;padding:0 12px;min-height:40px;font-size:14px}.crmGrid .ghost,.crmGrid .quiet,.crmGrid .btn,.crmFind .pill,.crmAsk .pill,.chunk .link,.crmLine .link{min-height:42px}
+.plan{padding:12px 13px;gap:4px}.plan .act{width:100%;justify-content:flex-end}.plan .ghost{padding:0 12px}.crmNumbers b{font-size:19px}.crmNumbers{margin:15px 0 12px;gap:8px}.crmNumbers span{font-size:12px;padding-left:8px}.crmNumbers span:last-child{flex:1.3}.crmNumbers b small{font-size:12px}.event{grid-template-columns:60px minmax(0,1fr);gap:10px}.event section{padding-left:12px}.event time{font-size:12px}.crmCard .chunk{margin-top:12px}.onHome{padding:11px 13px}.people{gap:6px}.people button{padding:8px 10px}}
+
+/* 项目研判 */
+:root{--signal:#1453b9;--alert:#974109}
+.ai-head{padding:21px 23px 20px;margin-bottom:20px;background:linear-gradient(108deg,#fff 4%,#f1f6ff 100%);border-color:#d2e1f7}
+.ai-name{display:flex;align-items:center;gap:9px;min-width:0}.ai-name h2{font-size:18px}.spark{color:#255ed0;display:inline-flex;align-items:center;flex:none}.ai-head .between{gap:8px}.ai-head>.between .link{min-height:30px;font-size:13px}
+.ai-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:13px;margin-top:16px}
+.pick{border-radius:13px;border:1px solid #dce5f3;background:#ffffffed;text-align:left;align-items:stretch;display:flex;flex-direction:column;justify-content:flex-start;gap:8px;padding:16px 17px;transition:border-color .15s;min-width:0;overflow-wrap:anywhere}
+.pick:hover{border-color:#7ba5ec;box-shadow:0 2px 10px #143f7910}.pick strong{font-size:16px}.pick .small{font-size:14px;line-height:1.55}
+.ai-note{display:flex;gap:7px;align-items:center;margin-top:11px;background:#f0f5ff;color:#234f99;text-align:left;font-weight:450;padding:9px 12px;border-radius:9px;font-size:14px;line-height:1.6;justify-content:flex-start;max-width:100%;width:100%}.ai-note .sum{flex:1;overflow-wrap:anywhere}.ai-note:hover{background:#e5edfd}.ai-note .ai{font-weight:670;color:#1a50b0;font-size:13px;display:flex;align-items:center;gap:4px;flex:none}.ai-note b{font-weight:600}.ai-note.caution b{color:var(--alert)}.ai-note.strong b{color:#0b6b57}.ai-note+.bottom{margin-top:10px}
+.ai-plain{font-size:13px;color:var(--muted);line-height:1.65}.ai-reason{margin:12px 0}.ai-reason h3{font-size:16px;margin:0 0 5px}.ai-reason p{font-size:14px;line-height:1.6}
+dialog:has(.ai-detail){width:min(620px,94vw)}.ai-detail h3{margin:0 0 3px;font-size:19px}.ai-decision{padding:16px 18px;margin:15px 0;background:#eff5ff;border:1px solid #d9e6fc;border-radius:13px}.ai-decision.caution{background:#fff7ec;border-color:#f4dfbe}.ai-decision.strong{background:#ecf8f3;border-color:#cdeade}
+.ai-decision b{font-size:17px;color:#11356f}.ai-decision.caution b{color:#853e06}.ai-decision.strong b{color:#105e50}.ai-decision p{margin-top:6px;color:#364d68;line-height:1.65}
+.ai-detail .evidence{align-items:flex-start;gap:12px;display:flex;padding:11px 0;border-bottom:1px solid #ebf0f5;font-size:14px}.evidence:last-child{border:0}
+.evidence>span{color:var(--muted);width:61px;flex:none;line-height:1.7}.evidence p{flex:1;color:var(--ink);line-height:1.7;min-width:0}.evidence b{font-weight:620;margin-right:6px}
+.ai-detail details,.method details{margin:13px 0;border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:14px}.ai-detail summary,.method summary{color:var(--blue);font-weight:600;cursor:pointer}.ai-detail summary+*{margin-top:10px}
+.ai-detail h4{margin:18px 0 7px}.ai-detail .section-title{margin:18px 0 6px}.ai-detail .section-title h4{margin:0}
+.ai-case{padding:11px 0}.ai-case+.ai-case{border-top:1px solid #e3ebf4}.ai-case b{font-weight:600;font-size:14px;overflow-wrap:anywhere}.ai-case .small{font-size:13px;margin-top:5px;overflow-wrap:anywhere}.ai-case .tag{display:inline-flex;flex:none}.ai-case p{margin-top:5px}.ai-list{border:1px solid var(--line);border-radius:12px;padding:0 14px}.ai-list .link{min-height:38px;font-size:13px}
+.ai-check{padding:10px 0;border-top:1px solid #e7edf5}.ai-check .flex{gap:6px;flex-wrap:wrap;margin-top:8px}.ai-check .pill{font-size:13px;min-height:36px;padding:4px 13px}.ai-check [data-value=no][aria-pressed=true]{color:#9a3412;background:#fff1e5;border-color:#e9b888}.ai-check [data-value=yes][aria-pressed=true]{color:#09604d;background:#edf9f4;border-color:#99d9c0}.ai-check b{font-size:14px}
+.ai-detail .ai-plain{font-size:13px;color:#566b82}.ai-check p{font-size:13px;margin-top:4px}
+.ai-detail .quiet,.ai-detail .link{font-size:13px;min-height:35px}.ai-head .meta{margin-top:9px}
+.ai-safe{font-size:13px;background:#f4f7fc;padding:11px 14px;border-radius:10px;line-height:1.7;color:#3c5576;overflow-wrap:anywhere}
+.method h3{font-size:16px;margin:16px 0 3px}.method h3:first-child{margin-top:0}.ai-bottom{margin-top:15px;padding-top:10px;border-top:1px solid #e0e8f3}.method .link{white-space:normal;text-align:left;overflow-wrap:anywhere}
+@media(max-width:780px){dialog:has(.ai-detail){width:100%}.ai-head{padding:14px 13px 13px;margin-bottom:13px}.ai-name h2{font-size:16px}.ai-picks{grid-template-columns:1fr;gap:7px;margin-top:10px}.pick{padding:11px 12px;gap:6px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}.pick .between svg{display:none}.pick strong{font-size:14px}.pick .small{font-size:13px;grid-column:1/-1}.ai-note{font-size:13px;padding:10px;align-items:flex-start;min-height:44px}.ai-note .spark{display:none}.ai-decision{padding:14px}.ai-case .between{flex-wrap:wrap;gap:5px}.ai-detail .evidence{gap:7px}.ai-check .pill,.ai-detail .quiet,.ai-detail .link{min-height:43px}.ai-head .between .link{min-height:40px}.ai-list{padding:0 12px}.ai-detail h3{font-size:17px}.ai-name{gap:5px}}
+
+
+#tools .ghost{gap:5px}.speak{border-radius:14px;background:#edf4ff;color:#114aad;border:1px solid #bed6fb;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:73px;font-size:17px;font-weight:600}
+.speak.active{background:#fff2ee;color:#b63220;border-color:#eec3b9}.orb{border-radius:50%;width:42px;height:42px;color:white;display:grid;place-content:center;background:#1559c8}.speak.active .orb{background:#c34830}
+#heard{font-size:13px;margin:10px 0 4px;line-height:1.65}#webChoice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}#webChoice .link{white-space:normal;text-align:left}
+.voicehelp{font-size:13px;line-height:1.6;color:var(--muted)}.voicebox #raw{font-size:16px;margin:6px 0 3px}.voicebox .small{font-size:13px;line-height:1.5}
+#preview h4{margin-top:10px}#preview .details{margin-top:10px}#preview .details li{gap:10px;padding:6px 0}#preview .details li span{min-width:63px}#preview .facts{margin-bottom:10px}
+.dfoot .btn .spark{color:white}.summary-saved{padding:16px 19px;margin-bottom:15px;border-radius:13px;background:#e7f6f0;color:#125d4f}.summary-saved .small{font-size:14px;color:#244b46;overflow-wrap:anywhere;margin-top:8px}
+.voiceLink{background:#e5efff;border:1px solid #cadefa;color:var(--blue);padding:6px 13px;display:flex;align-items:center;gap:6px;min-height:40px;border-radius:10px;font-size:14px;font-weight:600}
+@media(max-width:780px){.voicebox .quiet,.voicebox .link{min-height:42px}.speak{min-height:63px}.voicebox #raw{min-height:98px}.voiceLink{padding:6px 9px;font-size:13px}}
+
+@media(min-width:671px){.mobileBreak{display:none}}</style>
+</head>
+<body>
+<div style="font-size:13px;line-height:1.6;text-align:center;padding:7px 10px;color:#f1f6ff;background:#133d71"><b>原型体验</b>　项目和机构均为虚构 · 请勿录入真实资料<br class="mobileBreak"> 刷新即清空 · 无实际提醒 · 演示日 2026/12/24</div>
+<header class="bar"><div class="shell top">
+<button class="brand" data-go="home" aria-label="标讯雷达首页"><svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#1559c8"/><g stroke="white" stroke-width="1.9" stroke-linecap="round"><path d="M20 7a13 13 0 1 0 13 13M20 13a7 7 0 1 0 7 7" opacity=".83"/><path d="M20 20 31 9" stroke-width="2.4"/></g><circle cx="20" cy="20" r="2.7" fill="#fff"/><circle cx="30.5" cy="9.5" r="3" fill="#70f1d5"/></svg>标讯雷达</button>
+<nav class="nav" aria-label="主导航" id="nav"></nav>
+<div class="tools flex" id="tools"></div></div></header>
+<main id="main" class="shell"></main><div id="msg" class="message" role="status" aria-live="polite"></div>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const paths={
+home:'M3 7h18v13H3z M7 3v5m10-5v5M3 11h18M7 15h3',
+find:'M20.5 20.5 15 15 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
+mine:'M5 4h14v17l-7-4-7 4zM9 10l2 2 4-4',
+right:'M9 5l7 7-7 7',down:'M6 9l6 6 6-6',plus:'M12 5v14M5 12h14',close:'M5 5l14 14M19 5 5 19',
+arrow:'M4 12h16m-6-6 6 6-6 6',check:'M4 12l5 5L20 6',ok:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M7.5 12l3 3 6-6',
+warn:'M12 3 1.5 21h21L12 3ZM12 9v5m0 3v.1',time:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2',
+paper:'M5 3h9l5 5v13H5z M14 3v5h5M9 12h6m-6 4h5',edit:'M4 20l1-5L16 4a3 3 0 0 1 4 4L9 19zM14 6l4 4',
+pin:'M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+reset:'M4 10a8.5 8.5 0 1 1 1.5 8M4 4v6h6',user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+copy:'M8 8h12v13H8z M4 16V3h12',book:'M4 3h16v18H4zM8 7h8m-8 5h8M8 17h4',
+list:'M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5'
+};
+const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+const btn=(go,title,style='link',id='',attr='')=>`<button class="${style}" data-go="${go}" data-id="${esc(id)}" ${attr}>${title}</button>`;
+const tag=(text,kind='')=>`<span class="tag ${kind}">${esc(text)}</span>`;
+const scenes={daily:['日常跟进','有一笔保证金今天截止'],fresh:['首次使用','没有历史记录，直接看项目'],partial:['部分来源异常','一个来源超时，保留已更新项目'],fail:['全部更新失败','显示上次数据和已有待办'],zero:['今天没有新增','所有来源更新成功，旧项目仍可查']};
+const names={home:'今天',find:'找项目',mine:'我跟进的'};
+const sector=['全部','信息化','培训服务','医疗设备'];
+const sample='项目名称：职业学院智慧教室改造项目\n采购单位：云岭职业学院\n预算金额：68万元\n投标截止时间：2027年1月12日 09:30\n资格要求：提供同类项目案例。';
+const memory=true;
+let store={mode:'daily',sets:{}};
+function save(){}
+function seed(fresh){
+ const data=[
+ {id:'edu',title:'智慧教育平台建设（二期）',buyer:'示例省教育厅',place:'示例市',type:'信息化',money:'860',due:'12月26日 09:30',action:'递交电子标书',req:'需提供两份同类项目业绩证明。',raw:'保证金 17.2 万元，须于 2026 年 12 月 24 日 17:00 前到账。投标文件递交截止时间为 2026 年 12 月 26 日 09:30。',own:true,receipt:false,stage:'已报名',past:['已报名','已取得采购文件']},
+ {id:'cloud',title:'政务云平台年度运维服务',buyer:'示例政务服务中心',place:'示例市',type:'信息化',money:'96',due:'1月6日 14:00',next:'12月25日 16:00',action:'获取采购文件',req:'需要提供驻场服务方案。',raw:'采购文件获取截止时间为 2026 年 12 月 25 日 16:00。响应文件须于 2027 年 1 月 6 日 14:00 前递交。',own:true,stage:'评估中',past:['已联系采购方']},
+ {id:'lab',title:'智慧交通实训室建设项目',buyer:'示例交通职业学院',place:'示例市',type:'信息化',money:'320',due:'1月5日 09:30',next:'12月28日 17:00',action:'报名',req:'需提供 2 个同类院校案例，并参加现场踏勘。',raw:'报名截止时间为 2026 年 12 月 28 日 17:00，投标截止时间为 2027 年 1 月 5 日 09:30。'},
+ {id:'train',title:'2027 年干部培训服务采购',buyer:'示例省税务局',place:'示例市',type:'培训服务',money:'120',due:'1月4日 14:00',next:'12月29日 17:00',action:'获取采购文件',req:'需提供课程方案和师资名单，支持线下授课。',raw:'采购文件获取截止时间为 2026 年 12 月 29 日 17:00，投标截止时间为 2027 年 1 月 4 日 14:00。'},
+ {id:'hospital',title:'医院医疗设备采购项目',buyer:'示例市第一人民医院',place:'示例市',type:'医疗设备',money:'480',due:'12月29日 09:00',action:'递交投标文件',req:'需核对医疗器械经营许可要求，详见采购文件。',raw:'投标文件递交截止时间为 2026 年 12 月 29 日 09:00。'},
+ {id:'school',title:'中小学课后服务采购项目',buyer:'示例区教育体育局',place:'示例市',type:'培训服务',money:'210',due:'1月9日 14:30',action:'递交服务方案',req:'需提供师资名单。',raw:'2027 年 1 月 9 日 14:30 前递交。',owner:'王五'},
+ {id:'result',title:'人工智能实训基地建设项目中标结果',buyer:'示例职业学院',place:'示例市',type:'信息化',money:'415',ref:true,req:'中标结果仅用于了解历史采购情况。',raw:'中标金额 415 万元，公告日期为 2026 年 12 月 20 日。'},
+ {id:'old',title:'信息系统升级服务招标公告',buyer:'示例市档案馆',place:'示例市',type:'信息化',due:'12月23日 09:00',expired:true,req:'已过投标截止时间。',raw:'投标截止时间为 2026 年 12 月 23 日 09:00。'}
+ ];data[0].cid='education';data[1].cid='cloudTeam';return {customers:companies(fresh),items:data.filter(t=>!fresh||(!t.own&&!t.owner)),events:[],pref:'全部'}
+}
+let tab='find',filter='全部',query='',toastTimer,undoValue,rawInput='',serial=0;
+const mode=()=>store.mode;
+const db=()=>store.sets[mode()]??=seed(mode()==='fresh');
+const all=()=>db().items;
+const by=id=>all().find(t=>t.id===id);
+const mine=()=>all().filter(t=>t.own);
+const bad=()=>['partial','fail'].includes(mode());
+const available=t=>!t.own&&!t.skip&&!t.ref&&!t.expired&&!t.owner;
+const validNew=()=>['zero','fail'].includes(mode())?[]:all().filter(available).filter(t=>db().pref==='全部'||db().pref===t.type);
+const urgent=()=>all().find(t=>t.id==='edu'&&t.own&&!t.receipt);
+const latest=t=>db().events.find(e=>e.id===t.id)?.text||t.past?.[0]||'已跟进';
+const next=t=>t.draft?'待核实公告':t.verified?'投标截止 '+t.due:t.ref?'中标结果':t.expired?'已截止':t.id==='edu'&&!t.receipt?'今天 17:00 保证金截止':(t.next||t.due)+' '+(t.next?t.action:'投标')+'截止';
+const when=t=>t.ref?'结果参考':t.expired?'已截止':t.owner?t.owner+' 负责':t.skip?'已略过':t.draft?'线索待核实':t.own?t.stage||'跟进中':t.type;
+const modal=$('#modal');
+function dialog(title,body,actions=''){
+ cancelMic();
+ modal.innerHTML=`<div class="dhead between"><h2 id="heading">${esc(title)}</h2>${btn('close',icon('close',21),'iconbtn','','aria-label="关闭" autofocus')}</div><div class="body">${body}</div>${actions?`<div class="dfoot">${actions}</div>`:''}`;
+ if(!modal.open)modal.showModal();
+ modal.scrollTop=0;modal.querySelector('.iconbtn').focus({preventScroll:true})
+}
+function message(text,undo=false){
+ clearTimeout(toastTimer);$('#msg').innerHTML=esc(text)+(undo?btn('undo','撤销','link'):'');
+ toastTimer=setTimeout(()=>$('#msg').textContent='',7000)
+}
+function change(id,what,fn,note,kind='action'){
+ undoValue={mode:mode(),before:JSON.stringify(db()),tab,filter,query,sub,current,focusCard,crmTerm,crmScope};
+ fn();if(what)db().events.unshift({id,text:what,kind});
+ modal.close();save();paint();message(note||what,true)
+}
+function go(nextTab,f='全部'){modal.close();tab=nextTab;query='';filter=f;paint();window.scrollTo(0,0)}
+function empty(title,desc,extra='',symbol='ok'){return `<div class="empty">${icon(symbol,30)}<h3>${esc(title)}</h3><p>${esc(desc)}</p>${extra}</div>`}
+function head(text,n,suffix=''){return `<div class="panelHead between"><div class="flex"><h2>${text}</h2>${n!=null?`<span class="count">${n}</span>`:''}</div>${suffix}</div>`}
+
+function sourceBanner(){
+ if(mode()==='partial')return btn('sources',icon('warn')+'<span><b>有 1 个来源未更新。</b>今天的新项目只来自示例采购网。</span>'+icon('right'),'warning');
+ if(mode()==='fail')return btn('sources',icon('warn')+'<span><b>今天更新失败，无法确认有无新项目。</b>仍可查看昨天 18:00 的记录。</span>'+icon('right'),'warning');
+ return ''
+}
+function intro(){
+ const sync=bad()?'更新异常':'10:30 已更新';
+ return `<div class="intro between"><div class="flex"><h1>${names[tab]}</h1>${tab==='home'?'<span class="date">12月24日 周四</span>':''}</div>${btn('sources',`<span class="${bad()?'hot':'ok'}">${icon(bad()?'warn':'ok',16)}</span>${sync}${icon('down',14)}`,'sync')}</div>${sourceBanner()}`
+}
+const rings=`<svg class="dial" aria-hidden="true" viewBox="0 0 360 360" fill="none"><g stroke="#ccdff6" stroke-width="1.2"><circle cx="180" cy="180" r="84"/><circle cx="180" cy="180" r="126"/><circle cx="180" cy="180" r="168"/><path d="M180 12v336M12 180h336" stroke-dasharray="3 7"/><path d="M180 180 345 53"/></g><path fill="#dceaff" opacity=".65" d="M180 180 313 77a168 168 0 0 1 34 124z"/><circle cx="63" cy="133" r="4" fill="#a3c4f2"/><circle cx="293" cy="236" r="5" fill="#92bbea"/></svg>`;
+function priority(t){
+ return `<section class="urgent">${rings}<div class="clock"><span>${icon('time',17)}今天截止</span><b>17:00</b></div><div class="lead">${btn('detail',esc(t.buyer+' · '+t.title),'title',t.id)}
+ <h2>${t.wait?'等财务回复，核对保证金到账情况':'核对 17.2 万元保证金回执'}</h2>
+ <p class="meta">以到账为准。投标截止为 12月26日 09:30。</p></div>
+ <div class="act">${btn('receipt','核对回执'+icon('arrow'),'btn',t.id)}${btn('proof',icon('paper',16)+'看公告依据','link',t.id)}</div></section>`
+}
+function dueToday(t){return !!t.verified&&t.dateNo<Date.UTC(2026,11,25)}
+function todayList(u){
+ const list=mine().filter(dueToday).map(t=>({stamp:t.dateNo,html:`<section class="urgent"><div class="clock"><span>${icon('time',17)}今天截止</span><b>${esc(t.shortDate.split(' ')[1])}</b></div><div class="lead"><h3>${esc(t.title)}</h3><h2>递交投标文件</h2><p class="meta">你已核实投标时间，请以正式公告为准。</p></div><div class="act">${btn('detail','核对公告'+icon('arrow'),'btn',t.id)}${btn('note','记进展','link',t.id)}</div></section>`}));
+ if(u)list.push({stamp:Date.UTC(2026,11,24,17),html:priority(u)});
+ list.sort((a,b)=>a.stamp-b.stamp);
+ return list.length?`<div class="stack">${list.map(o=>o.html).join('')}</div>`:''
+}
+function filters(list,active,action){
+ return `<div class="filters flex">${list.map(f=>btn(action,f,'pill',f,`aria-pressed="${f===active}"`)).join('')}</div>`
+}
+function row(t){
+ const status=when(t);
+ const label=tag(status,t.ref||t.expired||t.skip?'':t.draft?'orange':t.own?'green':'blue');
+ const info=t.draft?'保留原文，未启用截止提醒。':t.req;
+ const controls=t.draft?btn('note','记进展','quiet',t.id)+btn('detail','核对线索','ghost',t.id):t.own?btn('note',icon('edit',16)+'记进展','ghost',t.id)+btn('detail','详情'+icon('right',14),'quiet',t.id)
+ :t.skip?btn('unskip','恢复显示','ghost',t.id)
+ :available(t)?btn('skip','略过','quiet',t.id)+btn('take',icon('plus',16)+'我来跟','ghost',t.id)
+ :btn('detail','查看详情'+icon('right',14),'link',t.id);
+ return `<article class="item" data-item="${esc(t.id)}"><div class="itemTop">${btn('detail',esc(t.title),'title',t.id)}${t.money?`<div class="amount">${esc(t.money)} <small>万元</small></div>`:''}</div>
+ <div class="meta">${t.buyer?`${t.cid&&company(t.cid)?btn('client',esc(t.buyer)+icon('right',14),'link',t.cid):`<span>${esc(t.buyer)}</span>`}`:''}<span class="${t===urgent()||dueToday(t)?'hot':''}">${icon('time',15)}${esc(next(t))}</span></div>
+ <div class="hint">${icon(t.own?'edit':'paper',16)}<p>${esc(t.own?(t.draft&&db().events.find(e=>e.id===t.id)?.kind!=='note'?'待核实，未启用截止提醒。':'最近进展　'+latest(t)):info)}</p></div>
+ ${verdict(t)}<div class="bottom between">${label}<div class="act">${controls}</div></div></article>`
+}
+function overview(){
+ const tasks=mine().filter(t=>!t.draft&&!dueToday(t)).map(t=>({id:t.id,day:t.verified?t.shortDate:t.next||t.due,action:t.action,title:t.title}));
+ const order=a=>{const arr=a.day.match(/\d+/g).map(Number);return by(a.id).dateNo||Date.UTC(arr[0]===12?2026:2027,arr[0]-1,...arr.slice(1))};
+ tasks.sort((a,b)=>order(a)-order(b));
+ const drafts=mine().filter(t=>t.draft).length;
+ const timeline=tasks.map(a=>{
+ const [d,h]=a.day.split(' ');
+ return btn('detail',`<span class="day">${d==='12月25日'?'明天':d.replace('月','/').replace('日','')}<small>${h}</small></span><span><b>${esc(a.action)}</b><small class="ellipsis">${esc(a.title)}</small></span>`,'agenda',a.id)
+ }).join('');
+ const ops=db().events.filter(e=>e.kind!=='skip'&&e.kind!=='crm').slice(0,3);
+ return `<aside class="stack"><section class="panel side"><div class="between" style="padding:10px 0"><b>我的客户　${customers().length}</b>${btn('customers','查看客户'+icon('right',15))}</div>${customers().filter(c=>incoming(c).length).map(c=>btn('client',`<span><b>${esc(c.name)}</b><small>有新公告 · 点击查看</small></span>`,'agenda ok',c.id)).join('')}</section><section class="panel side">${head('接下来',null,btn('mine','我的跟进'+icon('right',15)))}
+ ${timeline||'<p class="summary">暂无后续日程。跟进项目后，这里会列出下一个截止时间。</p>'}
+ ${drafts?btn('mine',drafts+' 条线索待核实'+icon('right',16),'agenda hot'):''}</section>
+ ${ops.length?`<section class="panel side">${head('最近记录',null,btn('weekly','看周报'+icon('right',15)))}${ops.map(e=>btn('detail',`<span><b class="ellipsis">${esc(e.text)}</b><small class="ellipsis">${esc(by(e.id).title)}</small></span>`,'agenda',e.id)).join('')}</section>`:''}
+ <section class="panel side">${head('群里看到新标讯？')}<p class="summary">粘贴一段公告或一个链接，信息不全也可以先存下。</p><div class="last">${btn('add',icon('plus',17)+'存一条线索')}</div></section></aside>`
+}
+function home(){
+ const fresh=!mine().length, u=urgent(), news=validNew(), fail=mode()==='fail';
+ const urgentList=todayList(u);
+ const top=fresh?`<section class="onboard panel"><h2>先看看你感兴趣的项目</h2><p>点“我来跟”，就能在“我跟进的”里找到它。也可以先选个方向。</p>${filters(sector,db().pref,'pref')}</section>`
+ :urgentList?urgentList:!by('edu')?`<section class="onboard panel"><h2>已跟进 ${mine().length} 个项目</h2><p>最近加入　${esc(by(db().events.find(e=>e.kind==='take'||e.kind==='clue')?.id)?.title||mine()[0].title)}</p>${btn('mine','查看我的跟进'+icon('right',15))}</section>`:`<section class="onboard panel"><div class="flex ok">${icon('ok',22)}<h2>今天的保证金回执已核对</h2></div><p>下一步是准备投标文件，12月26日 09:30 截止。</p>${btn('detail','查看记录'+icon('right',15),'link','edu')}</section>`;
+ const newLabel=db().pref==='全部'?'新项目':db().pref+'项目';
+ let blank=fail?empty('暂时无法确认新增项目','更新失败，保留了上次成功获取的公告。',btn('find','查看已有项目','ghost'),'warn'):
+ mode()==='zero'?empty('今天没有新项目','两个来源均已更新，暂时没有新增公告。',btn('find','查看以往项目','ghost')):
+ db().pref!=='全部'?empty('这个方向暂时没有更多新项目','其他方向的项目仍然可以查看。',btn('pref','看全部方向','ghost','全部')):
+ empty('新项目已看完','略过的项目可以在“找项目”里恢复。',btn('skipped','查看已略过','link'));
+ return top+callsToday()+`<div class="grid"><div class="stack"><section class="panel">${head(fail?'项目更新':newLabel,fail?null:news.length,btn('find','全部项目'+icon('right',15)))}
+ ${news.length?news.map(row).join(''):blank}</section></div>${overview()}</div>`
+}
+function results(){
+ const word=query.trim().toLowerCase();
+ const items=all().filter(t=>[t.title,t.buyer,t.type,t.place,t.raw,t.req].join(' ').toLowerCase().includes(word))
+ .filter(t=>filter==='已略过'?t.skip:filter==='仅供参考'?t.ref||t.expired:filter==='待认领'?available(t):!t.skip&&!t.ref&&!t.expired&&(filter==='全部'||filter===t.type));
+ return items.length?`<section class="panel list">${items.map(row).join('')}</section>`:`<section class="panel">${empty('没有符合条件的项目','换个词，或清除筛选查看其他项目。',btn('find','清除筛选','ghost'),'find')}</section>`
+}
+function findView(){
+ return `${aiBoard()}<div class="search">${icon('find',20)}<input id="search" type="search" placeholder="搜索项目、采购单位或关键词" aria-label="搜索项目" value="${esc(query)}"></div>
+ ${filters([...sector,'待认领','已略过','仅供参考'],filter,'filter')}
+ <div id="results">${results()}</div>`
+}
+function mineView(){
+ const m=mine();
+ return m.length?`
+ <section class="panel list">${m.map(row).join('')}</section>`:`<section class="panel">${empty('还没有跟进的项目','看到合适的项目，点“我来跟”就会出现在这里。',btn('find','去找项目','btn'),'mine')}</section>`
+}
+function paint(){
+ document.title='标讯雷达 · '+(tab==='mine'&&sub==='customers'?'我的客户':names[tab]);
+ $('#nav').innerHTML=Object.entries(names).map(([key,val])=>btn(key,icon(key,18)+val,'', '',tab===key?'aria-current="page"':'')).join('');
+ $('#tools').innerHTML=btn('add',mic+'存线索','voiceLink')+btn('scenes','<span>演示<span class="wide">场景</span></span>'+icon('down',16),'quiet','','aria-label="演示场景"');
+ $('#main').innerHTML=intro()+({home,find:findView,mine:workspace}[tab]())+`<div class="foot">演示数据 · 2026年12月24日 10:30 · ${memory?'刷新后重置':'仅在本标签页暂存'} · 不发送通知</div>`
+}
+function scenario(){
+ dialog('演示场景',`<p>项目和日期均为示例。场景各自保留操作，切换后可回来继续体验。</p><div class="choice">${Object.entries(scenes).map(([id,[name,desc]])=>btn('scene',`<span><span class="option">${name}</span><span class="small">${desc}</span></span>${icon(id===mode()?'ok':'right',19)}`,'ghost',id,`aria-pressed="${id===mode()}"`)).join('')}</div><div class="line"></div>${btn('confirm-reset',icon('reset',16)+'重置当前演示','quiet')}`)
+}
+function sources(){
+ const failed=mode()==='fail';
+ dialog('更新情况',`<p>演示日期为 2026年12月24日，以下为模拟采集结果。</p><div class="choice">${['示例采购网','示例招投标平台'].map((v,i)=>{
+ const missing=failed||(i===1&&bad());
+ return `<section class="panel" style="padding:15px"><b>${v}</b><div style="margin:6px 0">${missing?tag('10:30 更新超时','orange'):tag('10:30 已更新','green')}</div><p>${missing?'上次成功时间为昨天 18:00。':mode()==='zero'?'未发现新公告。':'可查看本次更新的项目。'}</p></section>`
+ }).join('')}</div>${bad()?'<h4>已跟进的项目仍会保留</h4><p>更新恢复前，请从公告发布平台核对临期项目是否有变更。</p>':''}`,btn('find','查看已有项目','ghost')+btn('close','知道了','btn'))
+}
+function facts(pairs){return `<ul class="details">${pairs.filter(a=>a[1]).map(([k,v])=>`<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join('')}</ul>`}
+function detail(t,proof=false){
+ const entries=db().events.filter(e=>e.id===t.id&&e.kind!=='skip');
+ const tl=entries.map(e=>['今天',e.text]).concat((t.past||[]).map(v=>['此前',v]));
+ const note=t.own?btn('note',icon('edit',16)+'记进展',t===urgent()?'ghost':'btn',t.id):'';
+ const action=t.draft?(verifiedTime(t.due)&&!leadState(t).conflict&&!leadState(t).closed?btn('verify','核实投标时间','btn',t.id):btn('supplement','补充公告','btn',t.id)):t===urgent()?btn('receipt','核对回执','btn',t.id):available(t)?btn('take','我来跟','btn',t.id):t.skip?btn('unskip','恢复显示','btn',t.id):'';
+ const source=`<h4>${t.draft||t.verified?'粘贴原文':'公告摘录（模拟）'}</h4><blockquote>${esc(t.raw)}</blockquote><p>${t.verified?'投标时间由你确认，未联网读取链接。':t.draft?'仅保存为线索，未联网读取链接。信息尚未核实，不触发截止提醒。':'以上为演示公告。办理前请核对正式公告与更正内容。'}</p>`;
+ const info=facts([['采购单位',t.buyer],['负责人',t.own?'我':t.owner],['来源',t.draft||t.verified?'手动粘贴':t.id!=='school'?'示例采购网':'示例招投标平台'],[t.ref?'中标金额':'预算',t.money?t.money+' 万元':'未披露'],['最近节点',t.next?t.action+' · '+t.next:t.id==='edu'&&!t.receipt?'保证金 · 今天 17:00':''],[t.draft?'提取时间':'投标截止',t.due||(!t.ref?'待核实':'')],['资格要求',!t.ref?t.req:'']]);
+ dialog(proof?'截止时间依据':'项目详情',`${tag(when(t),t.own?'green':'blue')}<h3>${esc(t.title)}</h3>${t.person?`<p>联系人　${esc(t.person)}　${esc(t.role)}</p>`:''}
+ ${clientHint(t)}${!proof?verdict(t):''}${proof?source+info:info+source}
+ ${tl.length?`<h4>跟进记录</h4>${tl.map(([d,x])=>`<div class="last flex"><time>${d} · 我</time><div>${esc(x)}</div></div>`).join('')}`:''}
+ ${t.verified?btn('unverify','取消时间核实，退回线索','quiet',t.id):t.draft&&verifiedTime(t.due)?btn('supplement','补充或修正公告','quiet',t.id):''}
+ ${t.id==='edu'&&t.receipt?btn('reopen','重新核对保证金回执','quiet',t.id):''}`,(available(t)?btn('skip','略过','quiet',t.id):'')+note+action||btn('close','关闭','ghost'))
+}
+function receipt(t){
+ dialog('核对保证金回执',`<h3>${esc(t.title)}</h3>${facts([['保证金','17.2 万元'],['到账截止','今天 17:00'],['投标截止','12月26日 09:30']])}
+ <p>请核对财务回执上的金额和到账情况。这里仅记录核对结果，不会发起付款或递交投标文件。</p>
+ <div class="choice">${btn('done',icon('check')+'已核实到账，记录完成','btn',t.id)}${btn('wait',icon('time')+'还没收到回执，保留待办','ghost',t.id)}</div>${btn('proof','查看公告依据'+icon('right',15),'link',t.id)}`)
+}
+function note(t){
+ dialog('记进展',`<p>${esc(t.title)} · 记录人　我</p>${btn('voice-note',mic+'语音记进展','link',t.id)}<div class="choice">${['已联系采购方','正在准备材料','已发给同事评估'].map(v=>btn('quick',v+icon('plus',16),'ghost',t.id,`data-note="${v}"`)).join('')}</div>
+ <h4><label for="note">也可以自己写一句</label></h4><textarea id="note" maxlength="400" rows="2" placeholder="例如，财务下午回电话"></textarea><p>点快捷项会直接记录，无需再写说明。</p>`,btn('close','取消','quiet')+btn('record','保存文字','btn',t.id,'disabled'))
+}
+
+function parse(raw){
+ const field=label=>{
+  const a=[...raw.matchAll(new RegExp('(?:^|[\\n；;])[ \\t]*(?:'+label+')[ \\t]*[:：][ \\t]*([^\\n；;]+)','g'))];
+  return a.length===1?a[0][1].trim():''
+ };
+ const first=raw.split(/\r?\n/)[0].trim();
+ const name=field('项目名称|项目标题|标题');
+ const title=name||(/^https?:\/\/\S+$/i.test(first)?'来自链接的线索':first.slice(0,42)+(first.length>42?'…':''));
+ const amount=field('预算金额|预算|项目预算').match(/^(?:人民币)?\s*(\d+(?:\.\d+)?)\s*万(?:元)?$/);
+ const time=field('投标截止时间|投标截止|递交截止时间');
+ return {title,buyer:field('采购单位|采购人'),money:amount?.[1]||'',due:/^\d{4}[年./-]\d{1,2}[月./-]\d{1,2}日?\s+\d{1,2}[:：]\d{2}$/.test(time)?time:'',req:field('资格要求'),raw,draft:true,own:true}
+}
+function verifiedTime(due){
+ if(!due)return null;
+ const n=due.match(/\d+/g)?.map(Number);if(!n||n.length!==5)return null;
+ const [y,m,d,h,i]=n,stamp=Date.UTC(y,m-1,d,h,i),date=new Date(stamp);
+ if(stamp<=Date.UTC(2026,11,24,10,30)||date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d||h>23||i>59)return null;
+ const pad=n=>String(n).padStart(2,'0');
+ return {dateNo:stamp,shortDate:`${y>2027||y===2027&&m===12?y+'/':''}${m}月${d}日 ${pad(h)}:${pad(i)}`}
+}
+function verify(t){
+ dialog('核实投标时间',`<h3>${esc(t.title)}</h3>${facts([['投标截止',t.due]])}<blockquote>${esc(t.raw)}</blockquote><p>请先与正式公告核对日期、时刻和节点类型。确认后会加入首页日程，不会对外发送提醒。</p>`,btn('detail','暂不确认','quiet',t.id)+btn('verified','已核对，加入日程','btn',t.id))
+}
+let editing='';
+function weekly(){
+ const events=db().events.filter(e=>e.kind!=='skip'&&e.kind!=='crm');
+ const rows=mine().map(t=>{
+ const log=events.filter(e=>e.id===t.id).map(e=>e.text).reverse();
+ return `${t.title}\n${[...(t.past||[]).slice().reverse(),...log].join('，')||'暂无记录'}\n下一步　${next(t)}`
+ });
+ const relations=contactsWeek();
+ const text=['我的跟进周报（演示） 12月18日—24日',...rows,...(relations.length?['客户沟通与回访',...relations]:[])].join('\n\n');
+ dialog('本周进展',`<p>项目进展只列一次，客户沟通与回访单独汇总。</p><blockquote id="summary">${esc(hidePhone(text))}</blockquote><p id="copyResult" aria-live="polite"></p>`,btn('close','关闭','quiet')+btn('copy',icon('copy',16)+'复制周报','btn'))
+}
+async function copy(){
+ const node=$('#summary'),result=$('#copyResult');
+ try{await navigator.clipboard.writeText(node.innerText);result.textContent='已复制。'}catch{
+ const range=document.createRange(),sel=getSelection();range.selectNodeContents(node);sel.removeAllRanges();sel.addRange(range);
+ result.textContent='已选中周报，可使用系统复制。'
+ }
+}
+document.addEventListener('input',e=>{
+ crmInput(e);
+ if(e.target.id==='search'){query=e.target.value;$('#results').innerHTML=results()}
+ if(e.target.id==='raw')preview();
+ if(e.target.id==='note'){
+ const typed=!!e.target.value.trim();
+ modal.querySelector('[data-go=record]').disabled=!typed;
+ modal.querySelectorAll('[data-go=quick]').forEach(b=>b.disabled=typed)
+ }
+});
+modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-go]');if(!b||b.disabled)return;
+ const {go:act,id}=b.dataset,t=by(id);
+ if(Object.hasOwn(names,act)){if(act==='mine'&&tab!=='mine'){sub='projects';focusCard=false}go(act);return}
+ crmAction(act,id,b,t);
+ voiceAction(act,id);
+ if(act==='analysis')analyse(t);
+ if(act==='method')explain(id);
+ if(act==='judge')decide(t,b.dataset.topic,b.dataset.value);
+ switch(act){
+ case 'close':modal.close();break;
+ case 'scenes':scenario();break;
+ case 'scene':current='education';crmScope='全部';crmTerm='';focusCard=false;store.mode=id;undoValue=null;$('#msg').textContent='';go('home');save();break;
+ case 'confirm-reset':dialog('重置当前演示','<p>只会清空当前场景中新加的线索和操作，恢复初始示例。</p>',btn('scenes','取消','quiet')+btn('reset','重置','btn'));break;
+ case 'reset':current='education';crmScope='全部';crmTerm='';focusCard=false;delete store.sets[mode()];go('home');save();undoValue=null;message('已恢复当前场景');break;
+ case 'sources':sources();break;
+ case 'filter':filter=id;paint();break;
+ case 'pref':db().pref=id;save();paint();break;
+ case 'skipped':go('find','已略过');break;
+ case 'detail':detail(t);break;
+ case 'proof':detail(t,true);break;
+ case 'receipt':receipt(t);break;
+ case 'take':if(available(t)){
+ const known=company(owners[t.id]);
+ change(id,'开始跟进',()=>{t.own=true;t.stage='跟进中';assignKnown(t)},known?'已关联老客户，项目加入跟进':sameName(t.buyer)?'已跟进，同名客户待核对':'已跟进，自动建立客户档案','take');
+ if(tab==='mine'&&sub==='customers')openClient(t.cid)
+ }break;
+ case 'skip':change(id,'略过',()=>t.skip=true,'已略过，仅对自己隐藏','skip');break;
+ case 'unskip':change(id,'恢复',()=>t.skip=false,'已恢复到项目列表','skip');break;
+ case 'done':change(id,'已核实保证金到账',()=>{t.receipt=true;t.wait=false},'已核对，投标截止时间保留');break;
+ case 'wait':change(id,'等待财务回执',()=>t.wait=true,'待办保留，今天 17:00 截止');break;
+ case 'reopen':change(id,'重新核对保证金回执',()=>t.receipt=false,'待办已恢复');break;
+ case 'note':note(t);break;
+ case 'quick':case 'record':{
+ const text=act==='quick'?b.dataset.note:$('#note').value.trim();
+ if(text)change(id,text,()=>{},'进展已记入项目和周报','note');break
+ }
+ case 'weekly':weekly();break;
+ case 'copy':copy();break;
+ case 'add':voiceEntry('lead');break;
+ case 'saveClue':case 'separate':submitCapture(act==='separate');break;
+ case 'supplement':voiceEntry('lead',t.id,t.raw);break;
+ case 'verify':verify(t);break;
+ case 'verified':if(verifiedTime(t.due))change(id,'已核实投标时间',()=>Object.assign(t,verifiedTime(t.due),{draft:false,verified:true,stage:'跟进中',action:'递交投标文件'}),'已加入“今天”的日程');break;
+ case 'unverify':change(id,'退回待核实线索',()=>Object.assign(t,{draft:true,verified:false,dateNo:null}),'已从日程移除');break;
+ case 'undo':if(undoValue&&undoValue.mode===mode()){
+ const u=undoValue;store.sets[mode()]=JSON.parse(u.before);undoValue=null;tab=u.tab;filter=u.filter;query=u.query;sub=u.sub;current=u.current;focusCard=u.focusCard;crmTerm=u.crmTerm;crmScope=u.crmScope;save();paint();message('已撤销本次操作')
+ }break
+ }
+});
+/* 客户及项目共用同一组业务记录。演示日固定，所有回访只在本页显示。 */
+const TODAY='2026-12-24';
+const owners={edu:'education',cloud:'cloudTeam',train:'tax',lab:'transport',hospital:'cityhospital'};
+const building=`<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21h20M5 21V4h10v17M15 10h5v11M9 8h2m-2 4h2m-2 4h2"/></svg>`;
+const makeCompany=(id,name,extra={})=>({id,name,people:[],past:[],history:[],...extra});
+function companies(fresh){
+ if(fresh)return [];
+ return [
+ makeCompany('education','示例省教育厅',{people:[{name:'王主任',role:'信息中心'},{name:'李工',role:'技术对接'}],plan:{date:TODAY,text:'与王主任确认接口清单'},past:[['12月20日','王主任希望本周确认二期接口清单。','客户沟通']],history:[['2026-09','义务教育均衡发展平台',620],['2026-05','教育专网运维服务',0],['2025-12','智慧教育平台建设（一期）',700]]}),
+ makeCompany('tax','示例省税务局',{people:[{name:'张老师',role:'教育处'}],past:[['12月16日','已完成上期培训回访。','客户沟通']],history:[['2025-12','2026 年干部培训服务',125],['2024-12','2025 年干部培训服务',135]]}),
+ makeCompany('cloudTeam','示例政务服务中心',{people:[{name:'赵老师',role:'采购办'}],plan:{date:'2026-12-25',text:'确认驻场人员的安排'}})
+ ]
+}
+let sub='customers',current='education',focusCard=false,crmTerm='',crmScope='全部';
+const customers=()=>db().customers;
+const company=id=>customers().find(c=>c.id===id);
+const assigned=c=>mine().filter(t=>t.cid===c.id);
+const incoming=c=>all().filter(t=>!t.own&&owners[t.id]===c.id&&available(t));
+const due=c=>c.plan&&c.plan.date<=TODAY;
+const pretty=d=>d===TODAY?'今天':d==='2026-12-25'?'明天':d.slice(5).replace('-','月')+'日';
+const relation=c=>c.tentative?'待核实':c.history.some(x=>x[2])?'已合作':assigned(c).length?'跟进中':'潜在客户';
+const sameName=name=>customers().find(c=>c.name.trim()===name?.trim());
+function assignKnown(t){
+ const id=owners[t.id];if(!id||!t.buyer||t.cid)return;
+ if(!company(id)){
+ if(sameName(t.buyer))return;
+ customers().push(makeCompany(id,t.buyer))
+ }
+ t.cid=id
+}
+function crmEvent(c,text,kind='contact'){db().events.unshift({id:c.id,text,kind:'crm',type:kind})}
+function logsFor(c){
+ const projects=assigned(c);
+ const events=db().events.filter(e=>e.kind==='crm'?e.id===c.id:projects.some(t=>t.id===e.id)&&e.kind!=='skip');
+ const now=events.map(e=>['今天',e.text,e.kind==='crm'?(e.type==='contact'?'客户沟通':e.type==='capture'?'客户录入':'回访安排'):by(e.id).title]);
+ const before=projects.filter(t=>t.past).map(t=>['12月23日',t.past[0],t.title]);
+ return [...now,...before,...c.past,...c.history.map(([d,title,sum])=>[d,title,sum?'我方中标 '+sum+' 万元':'我方未中标'])]
+}
+function openClient(id,reset=true){
+ if(!company(id))return;
+ if(reset){crmTerm='';crmScope='全部'}
+ current=id;focusCard=true;sub='customers';go('mine')
+}
+function quickClient(c){return btn('client',icon('user',16)+esc(c.name)+icon('right',14),'link',c.id)}
+function clientHint(t){
+ const c=company(t.cid||owners[t.id]);
+ if(c)return `<div class="crmLine">${tag(relation(c),'green')}${quickClient(c)}</div>`;
+ if(!t.own)return '';
+ return `<div class="crmLine">${btn('link-client',icon('plus',16)+(t.buyer?'核对并关联客户':'关联客户'),'link',t.id)}</div>`
+}
+function workTabs(){
+ return `<div class="crmSwitch"><div class="seg">${btn('projects','项目 '+mine().length,'','','aria-pressed="'+(sub==='projects')+'"')}${btn('customers','客户 '+customers().length,'','','aria-pressed="'+(sub==='customers')+'"')}</div>
+ ${btn('weekly',icon('paper',16)+'看周报')}</div>`
+}
+function workspace(){
+ if(sub==='projects')return workTabs()+mineView();
+ return workTabs()+`<div id="crm" class="crmGrid ${focusCard?'isDetail':''}"><div class="panel crmList">
+ ${head('我的客户',null,btn('add-client',icon('plus',16)+'加客户'))}
+ <div class="crmFind"><div class="search">${icon('find',17)}<input id="customer-query" type="search" aria-label="搜索客户或联系人" placeholder="搜索客户、联系人或项目" value="${esc(crmTerm)}"></div>
+ ${filters(['全部','待回访','新机会','已合作'],crmScope,'scope')}</div><div id="company-list">${clientList()}</div></div>
+ <section id="profile" class="panel crmCard">${profile(company(current))}</section></div>`
+}
+function clientList(){
+ const word=crmTerm.trim().toLowerCase();
+ const list=customers().filter(c=>[c.name,...(c.aliases||[]),...c.people.map(p=>p.name+' '+p.role),...assigned(c).map(t=>t.title),...incoming(c).map(t=>t.title),...c.history.map(h=>h[1])].join(' ').toLowerCase().includes(word))
+ .filter(c=>crmScope==='全部'||(crmScope==='待回访'&&due(c))||(crmScope==='新机会'&&incoming(c).length)||crmScope===relation(c));
+ if(!list.some(c=>c.id===current))current=list[0]?.id||'';
+ if(!list.length)return customers().length?empty('没有匹配的客户','可以清除筛选后再试。',btn('customers','清除筛选'),'find'):empty('还没有客户','认领项目会自动建档，也可以先加一家单位。',btn('find','去找项目','ghost'),'user');
+ return list.map(c=>{
+ const signal=incoming(c)[0],last=logsFor(c)[0],meta=c.plan?pretty(c.plan.date)+' · '+c.plan.text:signal?signal.title:last?.[1]||'尚未记录沟通';
+ const status=due(c)?tag('今天回访','orange'):signal?tag('有新机会','green'):tag(relation(c),'blue');
+ return btn('select-client',`<span class="between"><b>${esc(c.name)}</b>${status}</span><span class="small ellipsis">${esc(meta)}</span>`,'customer',c.id,'aria-pressed="'+(current===c.id)+'"')
+ }).join('')
+}
+function planBlock(c,homeMode=false){
+ const p=c.plan;
+ if(!p)return `<div class="plan"><p>还没约下次回访</p>${btn('plan',icon('plus',16)+'安排回访','ghost',c.id)}</div>`;
+ return `<div class="plan ${due(c)?'due':''}"><div>${homeMode?btn('client',esc(c.name)+icon('right',15),'title',c.id):`<span class="small ${due(c)?'hot':''}">${pretty(p.date)}回访</span>`}<p>${esc(p.text)}</p></div>
+ <div class="act">${btn('plan','改期','quiet',c.id)}${btn('visit',icon('check',16)+'记录回访','ghost',c.id)}</div></div>`
+}
+function callsToday(){
+ const list=customers().filter(due);
+ if(!list.length)return '';
+ return `<section class="panel onHome"><div class="between"><div class="flex"><h2>今天回访</h2><span class="count">${list.length}</span></div>${btn('customers','全部客户'+icon('right',15))}</div>${list.map(c=>planBlock(c,true)).join('')}</section>`
+}
+function profile(c){
+ if(!c)return empty('客户档案','从列表选择一家单位，查看相关项目和沟通记录。','','user');
+ const active=assigned(c),wins=c.history.filter(h=>h[2]),sum=wins.reduce((a,x)=>a+x[2],0);
+ const nums=[['跟进项目',active.length,'个'],['历史中标',wins.length,'次'],['我方中标额',sum.toLocaleString('zh-CN'),'万元']];
+ const opportunities=incoming(c).map(t=>`<div class="crmSig"><div class="between wrap"><b>${wins.length?'老客户有新公告':'该单位有新公告'}</b>${btn('detail','看公告'+icon('right',14),'link',t.id)}</div><p>${esc(t.title)} · 预算 ${esc(t.money)} 万元</p>${verdict(t)}<div class="between wrap"><span class="small">${esc(next(t))}</span>${btn('take',icon('plus',16)+'我来跟','ghost',t.id)}</div></div>`).join('');
+ const jobs=active.map(t=>btn('detail',tag(when(t),t.draft?'orange':'blue')+`<span class="text">${esc(t.title)}<span class="small ${t===urgent()||dueToday(t)?'hot':''}">${esc(next(t))}</span></span>${icon('right',15)}`,'crmRow',t.id)).join('');
+ const people=c.people.map((p,i)=>btn('person',icon('user',16)+`<span>${esc(p.name)} <span class="small">${esc(p.role)}</span></span>`,'',c.id,'data-index="'+i+'"')).join('');
+ const events=logsFor(c).map(([time,text,context])=>`<div class="event"><time>${time}</time><section><div>${esc(text)}</div><div class="small">${esc(context)}</div></section></div>`).join('');
+ return `${btn('back-list','‹　客户列表','quiet crmBack')}<div class="between crmTop"><div class="flex"><span class="blockmark">${building}</span><div><h2>${esc(c.name)}</h2>${c.aliases?.length?`<p class="small">简称　${esc(c.aliases.join('、'))}</p>`:''}<div class="meta">${tag(relation(c),wins.length?'green':'blue')}<span>负责人　我</span></div></div></div><div class="flex">${btn('voice-talk',mic,'iconbtn',c.id,'aria-label="语音记沟通" title="语音记沟通"')}${btn('talk','记沟通','btn',c.id)}</div></div>
+ <div class="crmNumbers">${nums.map(([label,val,unit])=>`<span>${label}<b>${val} <small>${unit}</small></b></span>`).join('')}</div>
+ ${opportunities}${planBlock(c)}
+ <div class="chunk"><div class="between"><h3>联系人</h3><div class="flex">${btn('voice-person',mic,'link',c.id,'aria-label="语音加联系人"')}${btn('person',icon('plus',15)+'加联系人','link',c.id)}</div></div><div class="people">${people||'<span class="small">有对接人时再加，先记沟通也可以。</span>'}</div></div>
+ <div class="chunk"><div class="between"><h3>在跟项目</h3>${btn('client-projects','查看该单位公告'+icon('right',15),'link',c.id)}</div>${jobs||'<p class="small">暂无在跟项目，历史合作仍保留。</p>'}${active.map(t=>verdict(t)).join('')}</div>
+ <div class="chunk"><div class="between"><h3>往来记录</h3><span class="small">含项目进展与历史投标</span></div><div class="history">${events||'<p class="small">第一次沟通后，记录会出现在这里。</p>'}</div></div>`
+}
+function contactsWeek(){
+ return customers().flatMap(c=>{
+ const entries=db().events.filter(e=>e.kind==='crm'&&e.id===c.id&&e.type==='contact').map(e=>e.text).reverse();
+ if(!entries.length&&!c.plan)return [];
+ return [[c.name,...entries,...(c.plan?[pretty(c.plan.date)+'回访　'+c.plan.text]:[])].join('\n')]
+ })
+}
+
+function form(title,c,content,action,label,attrs=''){
+ dialog(title,`<h3>${esc(c.name)}</h3><div class="crmAsk">${content}</div>`,btn('close','取消','quiet')+btn(action,label,'btn',c.id,attrs))
+}
+function addCompany(t){
+ const suggested=t?.buyer||'';
+ dialog(t?'关联客户':'加客户',`<div class="crmAsk"><p>${t?esc(t.title):'暂无标讯也可以先存单位名称。已有项目请直接点“我来跟”，系统会自动建档。'}</p>
+ <label for="coName">单位名称</label><input id="coName" maxlength="100" placeholder="输入或粘贴单位全称" value="${esc(suggested)}"><div id="matches"></div>
+ <p class="small">请用虚构资料，刷新即清空。</p></div>`,btn('close','取消','quiet')+btn('save-company',t?'建档并关联':'保存客户','btn',t?.id||''));matchCompany()
+}
+function matchCompany(){
+ const text=$('#coName').value.trim(),save=modal.querySelector('[data-go=save-company]'),id=save.dataset.id;
+ const same=sameName(text);
+ const possible=customers().filter(c=>!text||c.name.includes(text)||text.includes(c.name));
+ save.disabled=!text||!!same;
+ $('#matches').innerHTML=(possible.length&&(id||text))?`<h4>${same?'已有同名客户，请核对':'已有客户'}</h4><div class="choice">${possible.map(c=>btn(id?'attach':'client',esc(c.name)+(id?' · 关联此项目':' · 查看')+icon('right',14),'ghost',c.id,'data-task="'+esc(id)+'"')).join('')}</div>`:''
+}
+function saveCompany(t,existing){
+ const name=$('#coName').value.trim();
+ if(!existing&&(!name||sameName(name)))return;
+ const c=existing||makeCompany('co'+Date.now(),name);
+ change('',null,()=>{if(!existing)customers().unshift(c);if(t)t.cid=c.id},t?'已关联，原公告内容不变':'客户已保存');
+ openClient(c.id)
+}
+function person(c,i){
+ const p=c.people[i];
+ form(p?'编辑联系人':'加联系人',c,`<label for="pName">称呼</label><input id="pName" placeholder="例如 王主任" maxlength="30" value="${esc(p?.name)}">
+ ${p?.phone?`<div class="small">手机　${hidePhone(p.phone)}</div>`:''}<label for="pRole">部门或职责（可选）</label><input id="pRole" placeholder="例如 信息中心" maxlength="50" value="${esc(p?.role)}">
+ <p class="small" style="margin-top:12px">演示请用虚构称呼。联系人信息不写入周报。</p><p id="person-error" class="hot"></p>`,'save-person','保存',`data-index="${i??''}" ${p?'':'disabled'}`)
+}
+function savePerson(c,i){
+ const name=$('#pName').value.trim(),role=$('#pRole').value.trim();
+ if(!name)return;
+ if(c.people.some((p,j)=>String(j)!==i&&p.name===name&&p.role===role)){$('#person-error').textContent='该联系人已经在档案里了。';return}
+ change('',null,()=>{if(i==='')c.people.push({name,role});else c.people[i]={...c.people[i],name,role}},'联系人已保存')
+}
+function chooseDates(date){
+ return `<div class="filters flex">${[['今天',TODAY],['明天','2026-12-25'],['下周一','2026-12-28'],['一周后','2026-12-31']].map(([d,k])=>btn('pick-date',d,'pill',k,'aria-pressed="'+(date===k)+'"')).join('')}</div>
+ <input aria-label="回访日期" type="date" id="callDay" min="${TODAY}" max="2027-12-31" value="${date}">`
+}
+function plan(c){
+ form('安排回访',c,`<label>哪天回访</label>${chooseDates(c.plan?.date||'2026-12-25')}<label for="purpose">回访事项（可选）</label><input id="purpose" maxlength="80" placeholder="默认联系客户" value="${esc(c.plan?.text)}">
+ <p style="margin-top:12px">到期会在“今天”显示，仅提醒自己。不会给客户发消息。</p>
+ ${c.plan?btn('remove-plan','取消这次回访','quiet',c.id):''}`,'save-plan','保存安排')
+}
+function talk(c,checkOff=false){
+ const active=!!c.plan;
+ const options=['已电话沟通','已拜访','已发资料'];
+ form(checkOff?'记录回访':'记沟通',c,`${active?`<p>本次安排　${esc(c.plan.text)}（${pretty(c.plan.date)}）</p>`:''}
+ ${!checkOff?btn('voice-talk',mic+'直接说沟通内容','link',c.id):''}<label for="callText">沟通结果，点选或写一句</label><div class="filters flex">${options.map(v=>btn('phrase',v,'pill',v)).join('')}</div>
+ <textarea id="callText" rows="2" maxlength="300" placeholder="例如，对方希望下周看方案"></textarea>
+ ${active?`<label class="flex"><input id="finished" type="checkbox" style="width:18px;height:18px;vertical-align:middle" ${checkOff?'checked':''}> 已完成本次回访</label>`:''}
+ <label>下次回访（可选）</label>${chooseDates('')}<div id="followHint" class="small">日期留空就不新增安排。</div><div id="nextAction" hidden><label for="nextText">下次要做什么（可选）</label><input id="nextText" maxlength="80" placeholder="例如，确认拜访时间"></div>
+ <p class="small" style="margin-top:12px">本条沟通会写入周报，已在项目记录的进展无需再填。</p>`,'save-talk','保存沟通','disabled');updateDate()
+}
+function updateDate(){
+ const date=$('#callDay'),text=$('#callText'),completed=$('#finished');
+ if(!date)return;
+ const valid=date.checkValidity();
+ modal.querySelectorAll('[data-go=pick-date]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===date.value));
+ if(text){
+ const stay=completed&&!completed.checked;
+ $('#nextAction').hidden=!date.value;
+ $('#followHint').textContent=!valid?'请选择演示日期至 2027 年底之间的日期。':date.value?(stay?'将改期至':'下次回访　')+pretty(date.value):stay?'原回访安排将保留。':'日期留空就不新增安排。';
+ modal.querySelector('[data-go=save-talk]').disabled=!text.value.trim()||!valid
+ }else modal.querySelector('[data-go=save-plan]').disabled=!valid||!date.value
+}
+function saveCall(c){
+ const text=$('#callText').value.trim(),d=$('#callDay').value,done=$('#finished')?.checked;
+ if(!text||!$('#callDay').checkValidity())return;
+ change('',null,()=>{
+ const before=c.plan;
+ crmEvent(c,(done?'已完成回访 · '+before.text+'。':'')+text);
+ if(done)c.plan=null;
+ if(d)c.plan={date:d,text:$('#nextText').value.trim()||c.plan?.text||'跟进上次沟通'};
+ },d?'已记入周报，'+pretty(d)+'回访':'已记入客户档案和周报')
+}
+function crmInput(e){
+ const id=e.target.id;
+ if(id==='customer-query'){
+ crmTerm=e.target.value;$('#company-list').innerHTML=clientList();$('#profile').innerHTML=profile(company(current))
+ }
+ if(id==='coName')matchCompany();
+ if(id==='pName')modal.querySelector('[data-go=save-person]').disabled=!e.target.value.trim();
+ if(['callText','callDay','finished'].includes(id))updateDate()
+}
+function crmAction(act,id,b,t){
+ const c=company(id);
+ switch(act){
+ case 'customers':crmScope='全部';crmTerm='';sub='customers';focusCard=false;go('mine');break;
+ case 'projects':sub='projects';go('mine');break;
+ case 'scope':crmScope=id;focusCard=false;paint();break;
+ case 'client':openClient(id);break;
+ case 'select-client':openClient(id,false);break;
+ case 'back-list':focusCard=false;paint();window.scrollTo(0,0);break;
+ case 'client-projects':go('find');query=c.name;paint();break;
+ case 'add-client':voiceEntry('customer');break;
+ case 'link-client':addCompany(t);break;
+ case 'attach':saveCompany(by(b.dataset.task),c);break;
+ case 'save-company':saveCompany(t);break;
+ case 'person':person(c,b.dataset.index);break;
+ case 'save-person':savePerson(c,b.dataset.index);break;
+ case 'plan':plan(c);break;
+ case 'talk':talk(c);break;
+ case 'visit':talk(c,true);break;
+ case 'pick-date':$('#callDay').value=$('#callDay').value===id&&$('#callText')?'':id;updateDate();break;
+ case 'phrase':{const input=$('#callText');if(!input.value||['已电话沟通','已拜访','已发资料'].includes(input.value))input.value=id;else if(!input.value.includes(id))input.value=id+'，'+input.value;updateDate();break}
+ case 'remove-plan':change('',null,()=>{c.plan=null;crmEvent(c,'取消回访安排','schedule')},'已取消回访');break;
+ case 'save-plan':{
+ const date=$('#callDay').value,text=$('#purpose').value.trim()||'联系客户';
+ if(date&&$('#callDay').checkValidity())change('',null,()=>{c.plan={date,text};crmEvent(c,pretty(date)+'回访 · '+text,'schedule')},'已安排'+pretty(date)+'回访');break
+ }
+ case 'save-talk':saveCall(c);break;
+ }
+}
+
+
+/* 离线案例推理。只检索当前场景的记录，不把文本发送到其他服务。 */
+const spark=`<span class="spark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m10 3 2.7 7.3L20 13l-7.3 2.7L10 23l-2.7-7.3L0 13l7.3-2.7zM20 1v7M16.5 4.5h7"/></svg></span>`;
+const demoCases=[
+ ['职业院校智慧实训室建设','职业教育中心','2026-04','未报名','踏勘预约提前结束，错过了到场确认。','踏勘','先查踏勘是否要预约，别等到报名截止。'],
+ ['职教信息化实训设备采购','示例职业学院','2025-10','未通过资格审查','有两份合同，但其中一份没有验收证明。','业绩','核对案例的行业、年限和验收证明。'],
+ ['医院医疗设备采购','示例市立医院','2026-03','主动放弃','当时的经营许可范围不覆盖该设备。','许可','对照设备清单核对许可范围和有效期。'],
+ ['政务云运维服务','示例政务大厅','2025-08','未投标','现场人员无法满足驻场排班。','驻场','先核对驻场人数、工作地点和服务时段。']
+];
+const cues=[
+ ['踏勘',/踏勘|勘察现场|勘查现场|现场考察/,'已核对踏勘要求和到场安排','先确认踏勘要不要预约、何时到场。','哪些时间可以预约踏勘，需谁到场，是否要保留签到证明？'],
+ ['许可',/经营许可|许可证|经营备案|经营资质|资质证书|资质等级/,'许可范围和有效期符合要求','先核对经营许可范围和有效期。','本次哪些品类涉及许可或备案，采购文件要求提交哪些证明？'],
+ ['业绩',/同类.{0,9}(?:案例|经验|合同|业绩|项目证明)|业绩(?:证明|要求)|类似项目/,'业绩材料符合公告要求','核对同类案例数量、年限和验收证明。','同类项目如何认定，合同之外还需验收证明吗？'],
+ ['驻场',/驻场|驻点/,'人员及驻场安排可满足','确认服务地点、排班和人员是否足够。','驻场地点、人数和服务时段分别怎么要求？'],
+ ['师资',/师资|讲师|课程方案|授课/,'师资与课程安排可满足','核对讲师档期、授课方式和课程方案。','线下授课的日期、场地和师资证明要求是否已明确？'],
+ ['授权',/厂家授权|原厂授权|制造商授权/,'授权证明可以按时取得','先核对授权范围和出具时间。','授权书的出具单位、适用产品和提交节点是什么？'],
+ ['联合体',/联合体/,'已核对是否接受联合体及分工','先核对是否接受联合体及资格分工。','对联合体参与、成员分工和资质分别有什么要求？'],
+ ['样品',/样品|样机|现场演示/,'可以按时提供样品或演示','核实样品、演示时间及交付要求。','样品或演示要在哪个节点准备好？'],
+ ['文件',/^(?!)$/,'已核对参与条件，团队可以满足','查看资格条款、报名节点与交付要求。','参与条件、报名时间和交付要求在哪份文件里？']
+];
+function cueList(t){
+ const full=[t.req,t.raw].filter(Boolean).join('\n');
+ const matches=cues.filter(([key,re])=>full.split(/[；。！？\n]/).some(line=>{
+  if(!re.test(line))return false;
+  if(key==='联合体')return true;
+  return !/(?:无需|无须|不需要|不要求|不组织|免于|不设|取消|无).{0,5}(?:踏勘|现场考察|同类|驻场|业绩|许可|师资|样品|授权|样机)/.test(line)&&
+   !/(?:踏勘|样品|业绩|许可|授权|驻场)(?:要求)?[：:\s]*(?:无|不要求|取消)/.test(line)
+ }));
+ return matches.length?matches:[cues.at(-1)]
+}
+const cleanTitle=s=>String(s||'').toLowerCase().replace(/20\d\d\s*年?|项目|采购|招标|竞争性磋商|公开|公告|[^\u3400-\u9fff0-9a-z]/g,'');
+function grams(name){
+ const x=cleanTitle(name),v=new Set();
+ for(let i=0;i<x.length-1;i++)v.add(x.slice(i,i+2));
+ return v
+}
+function records(){
+ const pool=[];
+ customers().forEach(c=>c.history.forEach(([date,title,amount])=>pool.push({title,buyer:c.name,cid:c.id,date,result:amount?'我方中标':'我方未中标',from:'客户档案',memo:amount?'中标金额 '+amount+' 万元。':'没有记录原因，不能推断本次也会发生。'})));
+ if(mode()!=='fresh')demoCases.forEach(([title,buyer,date,result,memo,topic,advice])=>pool.push({title,buyer,date,result,memo,topic,advice,from:'示例复盘'}));
+ for(const t of all()){
+  for(const [topic,state] of Object.entries(t.assess||{})){
+   if(state!=='no'||topic==='文件')continue;
+   const rule=cues.find(c=>c[0]===topic);if(!rule)continue;
+   pool.push({id:t.id,title:t.title,buyer:t.buyer||'未关联客户',cid:t.cid||owners[t.id],date:'今天',topic,result:'条件不满足',memo:'你在该项目中标记了“'+topic+'”不满足。未记录投标结果。',from:'本人核对',advice:rule[3]})
+  }
+ }
+ return pool
+}
+// 在案例库训练中文二元词组的 TF-IDF 权重；用余弦近邻找同类项目，单独标注同一客户、同一条件。
+function retrieve(t,signals){
+ const corpus=records().filter(r=>!r.id||r.id!==t.id);
+ const q=grams(t.title),df=new Map();
+ for(const r of corpus){
+  r.vector=grams(r.title);
+  for(const x of r.vector)df.set(x,(df.get(x)||0)+1)
+ }
+ const w=x=>(1+Math.log((corpus.length+1)/(1+(df.get(x)||0))))**2;
+ const norm=v=>Math.sqrt([...v].reduce((s,x)=>s+w(x),0));
+ const qNorm=norm(q);
+ const cid=t.cid||owners[t.id];
+ for(const r of corpus){
+  const shared=[...q].filter(x=>r.vector.has(x));
+  r.sim=shared.reduce((s,x)=>s+w(x),0)/(qNorm*norm(r.vector)||1);
+  r.same=!!cid&&cid===r.cid;
+  r.overlap=shared.length;
+  r.similar=r.overlap>=2&&r.sim>=.23;
+  r.signal=signals.some(c=>c[0]===r.topic);
+  r.rank=r.sim+(r.same?.25:0)+(r.signal?.4:0)
+ }
+ const found=corpus.filter(r=>(r.similar||r.signal)&&(r.from!=='本人核对'||r.signal)).sort((a,b)=>b.rank-a.rank);
+ const hits=found.slice(0,3);
+ const personal=found.find(r=>r.from==='本人核对');
+ if(personal&&!hits.includes(personal)){if(hits.length===3)hits.pop();hits.push(personal)}
+ return {hits,related:found.filter(r=>r.same&&r.similar&&r.from==='客户档案')}
+}
+function leadState(t){
+ const pasted=t.raw||'',manual=!!(t.draft||t.verified);
+ if(!manual)return {closed:t.expired||t.ref,why:t.ref?'中标结果只作历史参考。':'已过投标截止时间。'};
+ const pattern=/终止公告|废标公告|中标(?:结果)?公告|成交(?:结果)?公告|本项目已终止|已取消招标/;
+ const closed=pattern.test(t.title)||/本项目已终止|已取消招标/.test(pasted);
+ const tags=[...pasted.matchAll(/(?:投标截止(?:时间)?|递交截止时间)\s*[:：]\s*([^\n；;]+)/g)];
+ const conflict=tags.length>1||/(更正公告|延期公告|时间变更|截止时间调整|延期至)/.test(pasted);
+ const d=t.due?.match(/\d+/g)?.map(Number)||[];
+ let old=false;
+ if(d.length===5){
+  const [y,m,day,h,i]=d,ms=Date.UTC(y,m-1,day,h,i),dt=new Date(ms);
+  old=dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===day&&h<24&&i<60&&ms<=Date.UTC(2026,11,24,10,30)
+ }
+ return {closed:closed||old&&!conflict,why:closed?'标题或正文含结果、终止等字样，先核对公告性质。':'粘贴的投标时间已过，先查有无延期公告。',conflict,manual,link:/^https?:\/\/\S+$/i.test(pasted.trim())}
+}
+function diagnose(t){
+ const state=leadState(t),keys=cueList(t),checked=t.assess||{},match=retrieve(t,keys),hist=match.related;
+ const c=company(t.cid||owners[t.id]),pastWins=hist.filter(h=>h.result==='我方中标').length;
+ const affected=mode()==='fail'||(mode()==='partial'&&t.id==='school');
+ const invalid=keys.find(k=>checked[k[0]]==='no');
+ const other=match.hits.find(r=>r.signal&&r.advice&&checked[r.topic]==null);
+ const open=keys.filter(k=>!checked[k[0]]),first=open.find(k=>k[0]===other?.topic)||open[0];
+ const info=state.manual?(state.conflict?'时间有冲突':state.link?'只有链接':t.verified?'时间经本人核对':'来源待核实'):affected?'更新有缺口':'有公告摘录';
+ const trail=hist.length?'同客户有 '+hist.length+' 条相似投标，'+pastWins+' 次中标。':c?.history.length?'有合作记录，缺少足够相似的项目。':'暂无该客户的同类投标记录。';
+ const reason=other?.advice||first?.[3]||'已核对列出的条件，继续核实完整采购文件。';
+ let title='先核条件',line=reason,detail=trail+reason,tone='caution';
+ if(state.closed){title='仅供参考';line=state.why;detail=line+'不建议据此启动投标。';tone='muted'}
+ else if(state.conflict){title='先核更正';line='检测到更正信息或多个截止时间。';detail=line+'先比对原公告与最新更正文件，确认适用的标包和节点。'}
+ else if(invalid){title='暂缓投入';line='已标记“'+invalid[0]+'”不满足。';detail=line+'先复查对应条款和可补救空间。保留项目，等负责人决定是否继续。'}
+ else if(t===urgent()){title='今天先办';line='17:00 前核对保证金到账回执。';detail='投标还剩两天，保证金今天就要到账。系统尚无已核实的回执记录，不能据此判断未付款。'}
+ else if(affected&&!state.manual){title='先查更新';line='该来源未更新，先核对有无更正。';detail=line+'当前只保留了上一次的记录。'+reason}
+ else if(state.manual&&(t.draft||!t.buyer)){title='先核来源';line=state.link?'尚未读取链接，请粘贴公告原文。':!t.buyer?'未识别采购单位，先找正式公告。':!t.due?'未识别有效投标时间，先查原文。':'截止时间还没核实，先比对正式公告。';detail=line+(state.link?'仅凭网址无法判断项目是否有效。':reason)}
+ else if(!open.length){title='可继续评估';tone='strong';line='已核对当前列出的 '+keys.length+' 项条件。';detail=line+trail+'再确认采购文件是否有其他要求。'}
+ else if(pastWins){title='优先核对';tone='strong';line='同客户同类中标 '+pastWins+' 次，仍需核对'+first[0]+'。';detail=trail+reason}
+ else if(other){line=other.advice;detail='类似项目曾在“'+other.topic+'”上遇到问题。'+line}
+ const evidence=state.manual?(state.conflict?'多个时间或变更提示，尚未核实最终版本。':state.link?'仅保存网址，没有读取页面。':t.verified?'仅投标时间由本人确认，公告真伪及其他条款仍需核对。':'来自手动粘贴，未查验发布平台。'):affected?'本次更新超时，旧记录可能不完整。':(t.id==='school'?'示例招投标平台':'示例采购网')+' · 示例数据，未在线核验。';
+ return {state,tone,keys,match,info,evidence,c,trail,title,line,detail,first,invalid,checked,open}
+}
+function verdict(t){
+ const a=diagnose(t);
+ return btn('analysis',`<span class="ai">${spark}AI 研判</span><span class="sum"><b>${a.title}</b>　${esc(a.line)}</span>${icon('right',15)}`,'ai-note '+a.tone,t.id)
+}
+function aiBoard(){
+ const eligible=all().filter(t=>available(t)&&!leadState(t).closed);
+ const entries=[...eligible,...mine().filter(t=>t.draft)].map(t=>({t,a:diagnose(t)}));
+ if(!entries.length)return '';
+ const rank=a=>a.invalid?4:a.tone==='strong'?0:a.state.manual?1:a.first?.[0]==='踏勘'?2:3;
+ const picks=entries.sort((x,y)=>rank(x.a)-rank(y.a)).slice(0,3);
+ return `<section class="panel ai-head"><div class="between"><div class="ai-name">${spark}<h2>AI 项目研判</h2></div>${btn('method','判断依据'+icon('right',15))}</div>
+ <div class="meta">本机案例推理 · ${records().length} 条参考记录 · 演示数据</div>
+ <div class="ai-picks">${picks.map(({t,a})=>btn('analysis',`<span class="between">${tag(a.title,a.tone==='strong'?'green':'orange')}${icon('right',16)}</span><strong>${esc(t.title.slice(0,39))}</strong><span class="small">${esc(a.line)}</span>`,'pick',t.id)).join('')}</div></section>`
+}
+
+
+function showCase(r){
+ const source=r.from==='本人核对'?'本人核对':r.from+' · 示例';
+ return `<div class="ai-case"><div class="between"><b>${esc(r.title)}</b>${tag(r.result,r.result==='我方中标'?'green':'')}</div>
+ <div class="small">${esc(r.buyer)} · ${r.date} · ${source}</div>
+ <p>${esc(r.memo)}</p><div class="small">${r.same?'同一客户 · ':''}${r.similar?'项目名称相似':''}${r.signal?(r.similar?'，':'')+'涉及同一条件“'+r.topic+'”':''}</div>
+ ${r.id?btn('analysis','查看该项目的核对记录'+icon('right',14),'link',r.id):''}</div>`
+}
+function evidenceRow(label,text){return `<div class="evidence"><span>${label}</span><p>${text}</p></div>`}
+function questionRow(t,k,v){
+ const buttons=[['','未核对'],['yes','符合'],['no','不符合']];
+ return `<div class="ai-check"><b>${esc(k[2])}</b><div class="flex">${buttons.map(([value,label])=>btn('judge',label,'pill',t.id,`data-topic="${k[0]}" data-value="${value}" aria-pressed="${(v||'')===value}"`)).join('')}</div></div>`
+}
+function analyse(t,stay=false){
+ const scroll=stay?modal.scrollTop:0,a=diagnose(t),h=a.match.hits;
+ const target=a.invalid||a.first;
+ const proof=t.req&&!(t.raw||'').includes(t.req)?t.req+'\n'+t.raw:t.raw;
+ const suggestion=a.state.closed?'核对最新公告，确认是否仍有参与机会。':a.state.conflict?'请问哪份更正文件适用于本标包，最终递交时间是什么？':t===urgent()?'请财务核对回执上的收款方、金额和到账时刻。':a.state.link?'请提供公告发布平台、项目编号和原文。':target?.[4]||'请再核对一遍最新采购文件、变更公告和递交清单。';
+ const cases=h.length?`<div class="ai-list">${h.map(showCase).join('')}</div>`:'<p class="ai-plain">没有检索到足够相似的记录。暂时只看现有条款与时间。</p>';
+ const controls=a.state.closed?btn('detail','看原记录','ghost',t.id):
+ t===urgent()?btn('receipt','核对回执','btn',t.id):
+ t.draft?(verifiedTime(t.due)&&!a.state.conflict?btn('verify','核实投标时间','btn',t.id):btn('supplement','补充原文','btn',t.id)):
+ available(t)&&!a.invalid?btn('take','我来跟','btn',t.id):
+ t.own?btn('note','记进展','btn',t.id):btn('detail','看项目','ghost',t.id);
+ dialog('AI 项目研判',`<div class="ai-detail"><h3>${esc(t.title)}</h3><div class="meta">${esc(t.buyer||'采购单位待核实')} · ${t.money?(t.ref?'中标金额 ':'预算 ')+esc(t.money)+' 万元':'预算待核实'}</div>
+ <div class="ai-decision ${a.tone}"><div class="between"><b aria-live="polite">${a.title}</b>${tag('本机推理 · 演示')}</div><p>${esc(a.detail)}</p></div>
+ ${evidenceRow('线索依据',`<b>${a.info}</b>${esc(a.evidence)}`)}
+ ${evidenceRow('最近节点',esc(a.state.closed?'先核对项目状态':a.state.conflict?'时间有变更或冲突':next(t)))}
+ ${!a.state.closed?evidenceRow('关键要求',esc(t.req||((a.keys[0][0]!=='文件')?'原文提到'+a.keys.map(k=>k[0]).join('、')+'，需核实是否为必备条件。':'未识别明确要求，不代表没有限制。'))):''}
+ <details><summary>查看判断所用的原文</summary><blockquote>${esc(proof)}</blockquote><p class="ai-plain">${a.state.manual?'仅来自本次粘贴。':'示例资格摘要和公告时间摘录。'}办理前请核对正式文件和更正公告。</p></details>
+ ${a.state.closed?'':`<div class="ai-safe"><b>建议先问</b>　${esc(suggestion)}</div>`}
+ <div class="section-title between"><h4>相似经验</h4>${a.c?btn('client','客户档案'+icon('right',14),'link',a.c.id):''}</div>
+ ${cases}
+ ${a.state.closed||a.state.link?'':`<h4 id="checkTitle">我们的条件能满足吗？</h4><p class="ai-plain">有把握再点。标记“不符合”会提醒其他有相同要求的项目，不会自动弃标。</p>
+ ${a.keys.map(k=>questionRow(t,k,a.checked[k[0]])).join('')}`}
+ <div class="ai-bottom between wrap"><span class="ai-plain">历史结果仅供比较，不预测中标率。</span>${btn('method','判断依据'+icon('right',14),'link',t.id)}</div></div>`,
+ btn('close','返回列表','quiet')+controls);
+ if(stay){modal.scrollTop=scroll;const title=modal.querySelector('.ai-decision b');title.textContent='已更新 · '+a.title}
+}
+function explain(id){
+ dialog('判断依据',`<div class="method"><h3>先核来源，再看是否值得投入</h3><p>来源没更新、只有链接、存在时间冲突，都会提示先查原文。不会凭单位名称或预算高低认定项目真实。</p>
+ <h3>用已知案例做比较</h3><p>本机从项目名称中提取连续双字，按词组的稀有程度加权（TF-IDF），用余弦相似度找近邻，再比对采购单位和资格条件。最多展示三条参考记录。同名不同单位不算老客户，历史中标金额不计入本次预算。</p>
+ <h3>经验会随核对更新</h3><p>具体条件被标为“不符合”后，其他有同一条件的项目会引用这条核对记录。改回“未核对”会移除该经验。资格判断不会代替正式评审，操作不修改项目投标结果。</p>
+ <h3>本场景有 ${records().length} 条参考记录</h3><p>客户历史 ${records().filter(r=>r.from==='客户档案').length} 条，示例复盘 ${records().filter(r=>r.from==='示例复盘').length} 条，个人核对 ${records().filter(r=>r.from==='本人核对').length} 条。切换“首次使用”可测试没有历史的情况。</p>
+ <div class="line"></div><p>当前是离线案例推理与规则检查。未调用外部大模型，未联网核验公告。判断以演示时间 2026 年 12 月 24 日 10:30 为准，记录仅在本标签页暂存。</p></div>`,id?btn('analysis','返回研判','btn',id):btn('close','知道了','btn'))
+}
+function decide(t,topic,value){
+ if(!t||!cues.some(k=>k[0]===topic)||!['yes','no',''].includes(value))return;
+ t.assess??={};
+ if(value)t.assess[topic]=value;else delete t.assess[topic];
+ undoValue=null;$('#msg').textContent='';save();paint();analyse(t,true)
+}
+
+
+
+// 语音和粘贴共用同一个提取器。原话仅作为文本保留，不录制音频。
+const mic=`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 7v3m-4 0h8"/></svg>`;
+const voiceSamples={lead:'云岭职业学院要做智慧教室改造，预算六十八万，信息中心王主任对接，明天下午回访，要求提供两个同类案例。',customer:'云岭职业学院，信息中心王主任，明天下午回访，确认教室改造需求。',talk:'刚跟王主任通了电话，对方想先看看样板，下周一上午回访。',note:'已联系采购方，下周一前准备好两份案例。',person:'信息中心王主任，负责技术对接。'};
+const captLabels={lead:'存线索',customer:'加客户',talk:'记客户沟通',note:'记项目进展',person:'加联系人'};
+let capture=null,listen=null;
+function cnNumber(input){
+ if(!input)return null;
+ if(/^\d+(\.\d+)?$/.test(input))return Number(input);
+ const digits='零一二三四五六七八九',str=input.replaceAll('两','二').replaceAll('〇','零');
+ if(!/^[零一二三四五六七八九十百千万点]+$/.test(str))return null;
+ if(str.includes('点')){
+ const [a,b]=str.split('点');if(!b||[...b].some(x=>!digits.includes(x)))return null;
+ return cnNumber(a)+Number('0.'+[...b].map(x=>digits.indexOf(x)).join(''))
+ }
+ if(!/[十百千万]/.test(str))return Number([...str].map(x=>digits.indexOf(x)).join(''));
+ if(/[百千][一二三四五六七八九]$/.test(str))return null;
+ let n=0,p=null;
+ for(const k of str){if(digits.includes(k))p=digits.indexOf(k);else{const w={十:10,百:100,千:1000,万:10000}[k];n+=(p??1)*w;p=null}}
+ return n+(p??0)
+}
+function budget(raw){
+ const hits=[...raw.replace(/[,，](?=\d{3}(?:[,，]|\s*元))/g,'').matchAll(/(?:预算(?:金额)?|项目金额)(?:大概|大约|约为|为|是|约|有|在|[:：\s]|人民币)*([0-9.零一二两三四五六七八九十百千点]+)\s*(亿元?|万元?|元)/g)];
+ if(hits.length!==1)return '';
+ const n=cnNumber(hits[0][1]);if(!(n>0))return '';
+ return String(Math.round(n*(hits[0][2][0]==='亿'?10000:hits[0][2][0]==='万'?1:.0001)*1e4)/1e4)
+}
+function followDate(raw){
+ const hint=/回访|跟进|再联系|再打|打电话|拜访|再约|再沟通|再聊|联系他|提醒我|发方案|上门/;
+ const parts=raw.split(/[。；;，,！\n]/);
+ const candidates=[];
+ for(let i=0;i<parts.length;i++){
+ let s=parts[i];
+ if(!hint.test(s)||/取消|不用|不要|无需|暂不|不再|截止|开标|已(?:经)?(?:联系|回访|沟通|拜访|跟进)|(?:拜访|联系|回访|沟通|跟进|打电话)[过了]/.test(s))continue;
+ const pat=/(今天|明天|后天|大后天|(?:这|下)?(?:个)?(?:星期|周)[一二三四五六天日]|(?:\d{4}年)?[一二三四五六七八九十\d]{1,2}月[一二三四五六七八九十\d]{1,3}[号日])/g;
+ if(!s.match(pat)&&i&&/^(今天|明天|后天|下周.|下星期.)(上午|下午|早上|晚上)?$/.test(parts[i-1].trim()))s=parts[i-1]+s;
+ for(const m of s.matchAll(pat)){
+  let day=new Date(TODAY+'T00:00:00Z'),x=m[1];
+  if(x.endsWith('天')&&!/周|星期/.test(x))day.setUTCDate(day.getUTCDate()+['今天','明天','后天','大后天'].indexOf(x));
+  else if(/周|星期/.test(x)){
+    const dow='一二三四五六日'.indexOf(x.at(-1).replace('天','日'))+1;
+    day.setUTCDate(day.getUTCDate()+dow-(day.getUTCDay()||7)+(x.includes('下')?7:0))
+  }else{
+    const a=x.match(/(?:(\d{4})年)?(.+)月(.+)[日号]/),y=Number(a[1]||2026),mo=cnNumber(a[2]),d=cnNumber(a[3]);
+    day=new Date(Date.UTC(y,mo-1,d));if(day.getUTCMonth()!==mo-1||day.getUTCDate()!==d)continue
+  }
+  const date=day.toISOString().slice(0,10);if(date<TODAY||date>'2027-12-31')continue;
+  candidates.push({date,text:s.replace(x,'').replace(/^请|^提醒我/,'').trim().slice(0,80)||'回访'})
+ }
+ }
+ return candidates.length===1?candidates[0]:null
+}
+function extractLead(raw,kind,forced){
+ const data=parse(raw),s=raw.replace(/[\s]+/g,' ').trim(),first=s.split(/[，,。；;\n]/)[0];
+ let buyer=data.buyer?.split(/[，,。；]/)[0]||s.match(/(?:客户(?:是|名称)?|采购单位|甲方|采购人|单位名称)[是为叫：:\s]*([^，,。；;\s]{2,40}?(?:公司|学院|学校|大学|医院|中心|集团|中学|小学|研究院|银行|政府|委员会|厅|局|厂|院))/)?.[1]||'';
+ if(!buyer){
+  const named=first.replace(/^(?:刚刚|今天|听说|有个|新建|新增|刚|拜访了|去过|联系了|拜访|跟|客户是|客户|给|和|从|这边是|来自|我去|去|有一家|我在|不是)+/,'').trim();
+  buyer=named.match(/^([\u4e00-\u9fa5A-Za-z0-9（）()·]{2,36}?(?:有限公司|公司|学院|职业学校|学校|大学|医院|职教中心|服务中心|集团|中学|小学|研究院|银行|政府|委员会|财政厅|教育厅|税务局|教育局|局|科技|厂|院|中心))(?=$|想|要|准备|计划|近期|有|的|需要|将|打算|打电话|正在|做|采购|信息|王|李|张|\s)/)?.[1]||''
+ }
+ if(!buyer&&!forced){
+ const names=customers().flatMap(c=>[c.name,...(c.aliases||[])]).filter(v=>v&&first.includes(v));
+ if(names.length===1)buyer=names[0]
+ }
+ if(!buyer&&kind==='customer'&&first.length<=48&&!/联系人|拜访|回访|打电话|跟进|预算|https?:|[0-9]{7}/.test(first))buyer=first.replace(/^(客户名称|客户|单位名称)[是为：:\s]*/,'').trim();
+ const person=s.match(/(?:联系人(?:叫|是)?|联系|对接人|负责人(?:是)?)[：:\s]*([\u4e00-\u9fa5]{1,3}(?:主任|老师|经理|总监|校长|处长|科长|工|总|先生|女士))(?=[，,。；;\s]|$)/)?.[1]||
+ s.match(/([赵钱孙李周吴郑王冯陈蒋沈韩杨朱秦许何吕张曹金魏陶姜谢邹苏潘范彭胡罗郭林马梁徐高刘董段龙丁赵黄杜邓肖唐孙夏方余田毛叶向宋钟]\s*(?:主任|老师|经理|总监|校长|处长|科长|工|总|先生|女士))/)?.[1]||
+ s.match(/(?:联系人|对接人)(?:叫|是|[：:\s])*([\u4e00-\u9fa5]{2,3})(?=[，,。；;\s]|$)/)?.[1]||'';
+ const role=s.match(/(信息中心|信息科|采购部|采购办|采购中心|办公室|项目部|财务处|财务部|教务处|教育处|设备科|技术部|技术中心|销售部|招标办)/)?.[1]||'';
+ let title=raw.match(/(?:项目名称|项目标题|项目叫|项目是|标题)[是为：:\s]*([^，,。；;\n]+)/)?.[1]?.trim();
+ if(!title&&buyer&&s.includes(buyer)){
+  const piece=s.split(buyer)[1]?.replace(/^[的，,。；;\s]*(?:准备|打算|计划|近期|要|想|需要|有个|有一个|正在|做个|做一个|做|上一个|采购|建设一个|要做|开展|新建|关于|一个|：|\s)*/,'').split(/[，,。；;]/)[0]?.split(/预算|联系人|金额|大概|要求|投标截止/)[0].trim();
+  if(piece?.length>=3&&!piece.includes(person||'--')&&!/信息中心|打电话|回访/.test(piece))title=piece
+ }
+ if(!title&&!/^https?:\/\//i.test(first)&&!/项目名称|采购单位|预算/.test(first))title=first.slice(0,44);
+ const req=data.req||s.split(/[，,。；;！]/).find(x=>/要求|需提供|踏勘|驻场|业绩|同类|资质|许可证/.test(x))||'';
+ let due=data.due;
+ if(!due){
+ const list=[...s.matchAll(/(?:投标截止(?:时间)?|递交截止(?:时间)?)[为是：:\s]*(\d{4}年\d{1,2}月\d{1,2}日)\s*(\d{1,2}[:：]\d\d)/g)];
+ if(list.length===1)due=list[0][1]+' '+list[0][2]
+ }
+ const buyerName=forced?.name||buyer;
+ return {...data,buyer:buyerName,title:(title||data.title||'待核实项目').slice(0,96),money:budget(raw),due,req,phone:phoneIn(raw),person:person||(kind==='person'&&first.length<=16?first:''),role,plan:followDate(s)}
+}
+function cancelMic(){
+ const cur=listen;listen=null;
+ if(cur)try{cur.rec.abort()}catch{}
+ const field=$('#raw');if(field)field.readOnly=false
+}
+function audioLabel(active){
+ const x=$('#speak');if(!x)return;
+ x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));x.innerHTML=`<span class="orb">${active?'■':mic}</span>${active?'结束语音':'点一下，直接说'}`
+}
+function micFallback(msg,allow){
+ if(!$('#heard'))return;
+ $('#heard').textContent=msg+' 请点「试用口述示例」或打字。';
+ $('#webChoice').innerHTML='';
+ audioLabel(false)
+}
+async function beginMic(){const online=false;
+ if(listen){
+  try{listen.rec.stop()}catch{cancelMic();audioLabel(false)}return
+ }
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){micFallback('此浏览器未提供语音识别。',false);$('#raw').focus();return}
+ const field=$('#raw'),base=field.value.trim();
+ let rec;try{rec=new Speech()}catch{micFallback('此浏览器无法启动语音。',false);return}
+ if(!online){
+  if(!('processLocally' in rec)){micFallback('未检测到本机语音识别。',true);return}
+  try{rec.processLocally=true;if(rec.processLocally!==true)throw Error()}catch{micFallback('本机语音识别不可用。',true);return}
+ }
+ rec.lang='zh-CN';rec.continuous=true;rec.interimResults=true;
+ const session={rec,finish:false};listen=session;field.readOnly=true;
+ $('#webChoice').innerHTML='';$('#heard').textContent='正在请求麦克风…';audioLabel(true);
+ rec.onstart=()=>{if(listen===session)$('#heard').textContent=online?'浏览器语音识别中，讲完可直接保存。':'本机听写中，讲完可直接保存。'};
+ rec.onresult=e=>{
+  if(listen!==session||!modal.open||field!==$('#raw'))return;
+  const spoken=Array.from(e.results).map(r=>r[0].transcript).join('').trim();
+  field.value=[base,spoken].filter(Boolean).join('，');field.scrollTop=field.scrollHeight;preview()
+ };
+ rec.onerror=e=>{
+  if(listen!==session)return;
+  const code=e.error;cancelMic();micFallback(({ 'not-allowed':'没有麦克风权限，请允许后再试。','no-speech':'没有听清，请再说一次。','audio-capture':'未找到麦克风。','network':'语音连接不可用。','language-not-supported':'当前设备未安装本地普通话语音包。' })[code]||'语音识别暂时不可用。',!online&&!['not-allowed','audio-capture','no-speech'].includes(code));preview()
+ };
+ rec.onend=()=>{if(listen!==session)return;listen=null;field.readOnly=false;audioLabel(false);$('#heard').textContent='听写已结束，可接着说或直接改字。';preview();if(session.finish&&field.value.trim()&&!modal.querySelector('[data-go=saveClue]').disabled)submitCapture(false)};
+ try{rec.start()}catch{cancelMic();micFallback('无法启动语音识别。',!online)}
+}
+modal.addEventListener('close',()=>{if(!modal.open)cancelMic()});
+window.addEventListener('pagehide',cancelMic);
+
+
+function voiceEntry(kind='lead',id='',raw=''){
+ cancelMic();
+ editing=kind==='lead'?id:'';
+ capture={kind,id};const c=company(id),t=by(id);
+ const choose=(!id&&['lead','customer'].includes(kind))?`<div class="seg" style="width:fit-content;margin:0 0 13px">${btn('capture-type','项目线索','','lead','aria-pressed="'+(kind==='lead')+'"')}${btn('capture-type','客户','','customer','aria-pressed="'+(kind==='customer')+'"')}</div>`:'';
+ const header=c?'记录到 '+c.name:kind==='note'?'记录到 '+t.title:kind==='lead'?'直接说项目、客户、预算或下一步，知道多少说多少。':'说出单位、对接人和下次联系安排，没说到的可以留空。';
+ const sampleText=voiceSamples[kind];
+ const tip=kind==='lead'&&id?'补充线索':captLabels[kind];
+ dialog(tip,`<div class="voicebox">${choose}<p>${esc(header)}</p>
+ <div style="height:10px"></div><button class="speak" id="speak" data-go="speech" aria-pressed="false"></button>
+ <p id="heard" aria-live="polite">仅尝试本机听写，请只说虚构信息。也可试用口述示例。</p><div id="webChoice"></div>
+ <textarea id="raw" aria-label="语音转写或粘贴内容" rows="4" maxlength="6000" placeholder="例如，${esc(sampleText)}">${esc(raw)}</textarea>
+ <div class="between"><span class="small">可直接修改识别文字</span>${btn('try-voice','试用口述示例','link')}</div>
+ <div id="preview" aria-live="polite"></div><p class="small" id="privacy">${memory?'仅用虚构信息，刷新后清空。':'仅存本浏览器，勿填真实敏感信息。'}不保存音频。演示中的“明天”为 12月25日。</p></div>`,
+ btn('close','取消','quiet')+btn('saveClue',spark+'AI 整理并保存','btn','','disabled'));
+ audioLabel(false);preview()
+}
+function captureInfo(){
+ const {kind,id}=capture,raw=$('#raw').value.trim(),bound=company(id);
+ if(capture.previous!==raw){capture.match='';capture.previous=raw}
+ const item=extractLead(raw,kind,bound),c=bound||company(capture.match)||savedName(item.buyer),cx=kind==='lead'||kind==='customer'||kind==='talk';
+ const same=kind==='lead'&&raw&&all().find(t=>t.id!==editing&&(t.raw.trim()===raw||t.title===raw||t.title===item.title&&t.buyer&&t.buyer===item.buyer));
+ const duplicate=c?.inputs?.includes(raw)||kind==='person'&&c?.people.some(p=>p.name===item.person&&p.role===item.role);
+ const collision=cx&&item.plan&&c?.plan&&(c.plan.date!==item.plan.date||c.plan.text!==item.plan.text);
+ return {kind,id,raw,item,c,same,duplicate,collision}
+}
+function preview(){
+ if(!$('#raw')||!capture)return;
+ const {kind,id,raw,item,c,same,duplicate,collision}=captureInfo(),lead=kind==='lead',person=kind==='person',noteMode=kind==='note';
+ const field=modal.querySelector('[data-go=saveClue]');
+ const noCompany=kind==='customer'&&!item.buyer;
+ const repeated=!lead&&duplicate;
+ field.disabled=(!c&&!id&&!!item.buyer&&!capture.match&&clientCandidates(item.buyer).length>0)||!raw||!!same||!!repeated||!!noCompany||(person&&!item.person)||by(editing)?.raw===raw||raw.length>6000;
+ const label=c&&!id?'确认存入已有客户':'AI 整理并保存';
+ field.innerHTML=spark+(listen?.finish?'结束听写中…':label);
+ let out='';
+ if(!raw)out='';
+ else if(raw.length>6000)out='<p class="hot">一次最多保存 6000 字，请缩短后再试。</p>';
+ else if(same)out=`<p>已经有相同内容或同名项目，请先核对。</p>${btn('detail','看已有项目','link',same.id)}${same.raw.trim()!==raw&&same.title!==raw?btn('separate','另存为独立线索','quiet'):''}`;
+ else if(noCompany)out='<p class="hot">没听清单位名称。可以补说单位，或保留为待核实线索。</p>'+btn('to-lead','作为线索保存','link');
+ else if(repeated)out='<p>这条记录已经保存过，无需重复录入。</p>'+btn('client','打开客户档案','link',c.id);
+ else if(person&&!item.person)out='<p>请补说联系人称呼，例如“王主任”。</p>';
+ else if(!noteMode){
+ const warning=lead&&leadState(item);
+ const attrs=[['项目',lead&&item.title],['客户',item.buyer&&(item.buyer+(c&&!id?'（已有客户）':''))],['联系人',item.person&&[item.person,item.role].filter(Boolean).join(' · ')],['手机',hidePhone(item.phone)],['预算',lead&&item.money&&item.money+' 万元'],['投标截止',lead&&(warning.conflict?'时间冲突，待核实':item.due?item.due+'（待核实）':'')],['下次回访',!person&&item.plan&&pretty(item.plan.date)+' · '+item.plan.text],['资格要求',lead&&item.req]];
+ out=`<h4>整理预览</h4>${!capture.match?nameOptions(item,c,kind,id):capture.match==='new'?'<p>将单独建档。</p>':`<p class="ai-safe">将存入「${esc(c.name)}」并记住这个简称。</p>`}${facts(attrs)}
+ ${collision?`<p class="hot">已有安排　${esc(pretty(c.plan.date)+' · '+c.plan.text)}</p><label class="flex" style="margin:8px 0"><input id="replaceCall" type="checkbox" style="width:18px">改用新安排</label><p class="small">留空会保留原安排，新安排只存入记录。</p>`:''}
+ ${lead?'<p class="small">保留原话，投标时间核对后才加入日程。</p>':''}`
+ }
+ $('#preview').innerHTML=out
+}
+function attachInput(c,item,replace,kind){
+ if(!c)return;
+ const {raw,person,role,plan}=item;
+ const existing=c.people.find(p=>p.name===person&&(!p.role||!role||p.role===role));
+ if(person&&!existing)c.people.push({name:person,role,phone:item.phone});else if(existing){if(!existing.role&&role)existing.role=role;if(!existing.phone&&item.phone)existing.phone=item.phone}
+ if(plan&&(!c.plan||replace)&&kind!=='person')c.plan={...plan};
+ (c.inputs??=[]);if(!c.inputs.includes(raw))c.inputs.push(raw);
+ if(kind==='talk'||kind==='customer')crmEvent(c,hidePhone(raw),kind==='talk'?'contact':'capture');
+ if(kind==='person')(c.people.find(p=>p.name===person&&p.role===role)||existing).sourceText=raw;
+ if(kind==='lead'&&plan&&!replace&&c.plan?.text!==plan.text)crmEvent(c,'另有安排待核对 · '+pretty(plan.date)+' '+plan.text,'schedule')
+}
+function submitCapture(separate=false){
+ if(listen){listen.finish=true;try{listen.rec.stop();preview()}catch{cancelMic();audioLabel(false)}return}
+ if(!$('#raw')||!capture)return;
+ const {kind,id,raw,item,c,collision}=captureInfo();
+ if(!raw||(!separate&&modal.querySelector('[data-go=saveClue]').disabled)||(!c&&!id&&item.buyer&&!capture.match&&clientCandidates(item.buyer).length>0))return;
+ const replace=!collision||!!$('#replaceCall')?.checked;
+ if(kind==='note'){
+  change(id,raw,()=>{},'进展已记入项目和周报','note');return
+ }
+ const client=c||(item.buyer?makeCompany('co'+Date.now(),item.buyer):null);
+ const record=()=>{
+  if(c&&capture.match===c.id&&item.buyer&&item.buyer!==c.name){c.aliases??=[];if(!c.aliases.includes(item.buyer))c.aliases.push(item.buyer)}
+  if(!c&&client){client.tentative=kind==='lead';customers().unshift(client)}else if(c&&kind==='customer'){c.tentative=false}
+  attachInput(client,item,replace,kind)
+ };
+ if(kind!=='lead'){
+  if(!client)return;
+  change('',null,record,kind==='person'?'联系人已保存':collision&&!replace?'已保存，原回访安排未改动':'已存入客户档案');
+  openClient(client.id);return
+ }
+ const itemId=editing&&!separate?editing:'c'+Date.now().toString(36)+(serial++);
+ const prior=by(itemId);
+ if(prior&&!client&&prior.buyer===item.buyer&&prior.cid)item.cid=prior.cid;
+ else item.cid=client?.id||'';
+ item.id=itemId;
+ const r=diagnose(item);
+ item.initialReview={label:r.title,signals:r.keys.map(k=>k[0]),references:r.match.hits.map(h=>h.title)};
+ change(itemId,prior?'已补充线索，待核实':'保存线索，待核实',()=>{
+  record();if(prior)Object.assign(prior,item,{assess:{}});else all().unshift(item)
+ },client?'线索和客户已保存，可查看研判':'已保存原话和项目研判',prior?'edit':'clue');
+ sub='projects';go('mine')
+}
+function voiceAction(act,id){
+ switch(act){
+ case 'match-client':matchVoice(id);break;
+ case 'capture-type':if(id!==capture.kind)voiceEntry(id,'',$('#raw').value);break;
+ case 'speech':beginMic();break;
+ 
+ case 'try-voice':if(!$('#raw').value.trim()){cancelMic();audioLabel(false);$('#raw').value=voiceSamples[capture.kind];$('#heard').textContent='已载入口述示例文字，可编辑后保存。';preview()}else{$('#heard').textContent='保留当前内容。清空文字后可试用示例。'}break;
+ case 'to-lead':capture={kind:'lead',id:''};editing='';preview();submitCapture();break;
+ case 'voice-customer':voiceEntry('customer');break;
+ case 'voice-talk':voiceEntry('talk',id);break;
+ case 'voice-note':voiceEntry('note',id);break;
+ case 'voice-person':voiceEntry('person',id);break
+ }
+}
+
+
+// 可解释的客户名称近邻。仅返回候选，不自动把项目写入近似客户。
+function clientCandidates(name){
+ if(!name||name.length<3)return [];
+ const normalize=x=>x.normalize('NFKC').toLowerCase().replace(/[\s（）()·,，]/g,'').replace(/(有限责任公司|股份有限公司|有限公司)$/,'');
+ const clean=normalize(name),vec=grams(clean);
+ const list=customers().map(c=>({c,s:normalize(c.name),v:grams(normalize(c.name))})),idf=g=>1+Math.log((list.length+1)/(1+list.filter(r=>r.v.has(g)).length));
+ const weight=v=>[...v].reduce((a,k)=>a+idf(k),0);
+ for(const r of list){
+ const same=[...vec].filter(k=>r.v.has(k));
+ const common=weight(same),dice=2*common/(weight(vec)+weight(r.v)||1);
+ const short=Math.min(r.s.length,clean.length)>=3&&(clean.includes(r.s)||r.s.includes(clean));
+ r.score=short?Math.max(.8,dice):dice;
+ r.keep=short||same.length>=2&&dice>=.5&&same.some(k=>!['职业','业学','学院','大学','学校','公司','中心','集团','医院','有限','限责','责任','任公'].includes(k))
+ }
+ return list.filter(r=>r.keep).sort((a,b)=>b.score-a.score).slice(0,2).map(r=>r.c)
+}
+function savedName(name){
+ if(!name)return null;
+ const hits=customers().filter(c=>c.name===name||c.aliases?.includes(name));
+ return hits.length===1?hits[0]:null
+}
+function nameOptions(item,c,kind,id){
+ if(!['lead','customer'].includes(kind)||id||!item.buyer)return '';
+ if(c)return `<p class="ai-safe">将存入「${esc(c.name)}」${c.name!==item.buyer?'，这是你确认过的简称。':'。'}</p>`;
+ const list=clientCandidates(item.buyer);
+ if(!list.length)return '';
+ return `<div class="ai-safe">有名称相近的客户。是同一家吗？<div class="choice">${list.map(co=>btn('match-client',esc(co.name)+icon('right',16),'ghost',co.id)).join('')}${btn('match-client','是另一家，单独建档','ghost','new')}</div></div>`
+}
+function matchVoice(id){
+ if(listen){cancelMic();audioLabel(false)}
+ capture.match=id;preview()
+}
+function phoneIn(s){
+ const a=s.match(/(?<!\d)1[3-9]\d{9}(?!\d)/g);
+ return a?.length===1?a[0]:''
+}
+function hidePhone(s){
+ return String(s||'').replace(/(1[3-9]\d)\d{4}(\d{4})/g,'$1****$2')
+}
+
+
+paint();
+</script>
+</body>
+</html>

@@ -17,3 +17,23 @@ webapp/data/tasks_seed.json
 
 # 内部实施计划（不入公开库）
 docs/plans/
+
+# v3.0 存储根下的上传件与备份
+data/files/
+data/backup/
+
+# 运行时数据（含真实业务库，勿提交）
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# 云部署：第三方依赖、种子库、真实配置与本地缓存
+deploy/**/vendor/
+deploy/**/data/
+deploy/**/.wrangler/
+deploy/cloudbase/cloudbaserc.json
+
+# 交付快照（打包产物，含旧副本，不入源码库）
+终版-*/
+验收截图/

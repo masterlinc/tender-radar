@@ -1,0 +1,18 @@
+Metadata-Version: 2.4
+Name: yundian-tracker
+Version: 0.5.4
+Requires-Python: >=3.11
+License-File: LICENSE
+Requires-Dist: requests>=2.31
+Requires-Dist: beautifulsoup4>=4.12
+Requires-Dist: APScheduler>=3.10
+Requires-Dist: Jinja2>=3.1
+Requires-Dist: PyYAML>=6.0
+Requires-Dist: python-dotenv>=1.0
+Provides-Extra: wechat
+Requires-Dist: wcferry>=0.3.0; extra == "wechat"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Provides-Extra: webapp
+Requires-Dist: flask>=3.0; extra == "webapp"
+Dynamic: license-file

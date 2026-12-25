@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>标讯雷达</title>
+<style>
+  :root { --ink:#1b2430; --muted:#6b7787; --line:#e3e8ef; --bg:#f5f7fa; --card:#fff;
+          --brand:#1f5fa8; --warn:#b45309; --bad:#b42318; --ok:#087443; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:10px 18px;
+           display:flex; align-items:center; gap:18px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:16px; margin:0; letter-spacing:.5px; }
+  nav { display:flex; gap:4px; flex:1; }
+  nav button { border:0; background:none; padding:7px 12px; border-radius:6px; cursor:pointer;
+               color:var(--muted); font-size:14px; }
+  nav button.on { background:#eaf1fb; color:var(--brand); font-weight:600; }
+  .who { font-size:13px; color:var(--muted); }
+  main { max-width:1080px; margin:0 auto; padding:18px; }
+  .grid { display:grid; gap:14px; }
+  .cols { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .spread { justify-content:space-between; }
+  .muted { color:var(--muted); font-size:13px; }
+  .tag { font-size:12px; padding:1px 7px; border-radius:20px; background:#eef2f7; color:#42526b; }
+  .tag.ok { background:#e7f6ee; color:var(--ok); }
+  .tag.bad { background:#fdecea; color:var(--bad); }
+  .tag.warn { background:#fdf3e3; color:var(--warn); }
+  button.primary { background:var(--brand); color:#fff; border:0; border-radius:7px;
+                   padding:8px 14px; cursor:pointer; font-size:14px; }
+  button.ghost { background:#fff; border:1px solid var(--line); border-radius:7px;
+                 padding:7px 12px; cursor:pointer; font-size:13px; color:var(--ink); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  input, textarea, select { width:100%; padding:8px 10px; border:1px solid var(--line);
+                            border-radius:7px; font:inherit; background:#fff; }
+  textarea { min-height:120px; resize:vertical; }
+  label { font-size:13px; color:var(--muted); display:block; margin:10px 0 4px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:13px; }
+  .right { text-align:right; }
+  .list-item { padding:10px 0; border-bottom:1px solid var(--line); }
+  .list-item:last-child { border-bottom:0; }
+  .title { font-weight:600; }
+  .empty { color:var(--muted); padding:22px 0; text-align:center; font-size:14px; }
+  .drawer { position:fixed; inset:0; background:rgba(16,24,40,.35); display:none; z-index:10; }
+  .drawer.on { display:block; }
+  .panel { position:absolute; right:0; top:0; bottom:0; width:min(560px,92vw); background:#fff;
+           padding:18px; overflow:auto; }
+  .toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:#101828;
+           color:#fff; padding:9px 16px; border-radius:8px; font-size:14px; display:none; z-index:20; }
+  .toast.on { display:block; }
+  .banner { background:#fff8e6; border:1px solid #f4d58d; color:#7a4b00; padding:9px 12px;
+            border-radius:8px; font-size:13px; margin-bottom:14px; }
+  .kv { display:grid; grid-template-columns:88px 1fr; gap:6px 10px; font-size:14px; }
+  .kv dt { color:var(--muted); }
+  .kv dd { margin:0; }
+  .inline { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .grow { flex:1; }
+  .score { font-size:22px; font-weight:700; color:var(--brand); }
+</style>
+</head>
+<body>
+<header>
+  <h1>标讯雷达</h1>
+  <nav id="nav" hidden>
+    <button data-view="today" class="on">今天</button>
+    <button data-view="projects">找项目</button>
+    <button data-view="capture">存线索</button>
+    <button data-view="accounts">客户</button>
+    <button data-view="weekly">周报</button>
+  </nav>
+  <span class="who" id="who"></span>
+  <button class="ghost" id="logout" hidden>退出</button>
+</header>
+
+<main id="app">
+  <section id="view-login" class="card" style="max-width:380px;margin:60px auto">
+    <h2>登录</h2>
+    <label>账号</label><input id="login-name" autocomplete="username">
+    <label>密码</label><input id="login-pass" type="password" autocomplete="current-password">
+    <p class="muted" id="login-msg"></p>
+    <button class="primary" id="login-btn" style="width:100%">登录</button>
+  </section>
+
+  <section id="view-today" hidden>
+    <div class="banner" id="health-bar" hidden></div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="row spread"><h2 style="margin:0">今天先做这三件</h2>
+        <span class="muted" id="today-extra"></span></div>
+      <div id="today-list"></div>
+    </div>
+    <div class="grid cols">
+      <div class="card"><h2>健康度</h2><div class="kv" id="health-kv"></div></div>
+      <div class="card"><h2>看板</h2><div class="kv" id="board-kv"></div></div>
+    </div>
+  </section>
+
+  <section id="view-projects" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <div class="inline">
+        <select id="p-scope" style="max-width:150px">
+          <option value="pool">待认领</option>
+          <option value="mine">我跟进的</option>
+          <option value="results">结果与情报</option>
+          <option value="dismissed">我隐藏的</option>
+        </select>
+        <input id="p-q" placeholder="搜项目、单位、编号" class="grow">
+        <select id="p-sort" style="max-width:150px">
+          <option value="priority">按优先级</option>
+          <option value="due">按截止</option>
+          <option value="updated">按更新</option>
+          <option value="amount">按金额</option>
+        </select>
+        <button class="ghost" id="p-refresh">刷新</button>
+      </div>
+    </div>
+    <div class="card" id="p-list"></div>
+  </section>
+
+  <section id="view-capture" hidden>
+    <div class="grid cols">
+      <div class="card">
+        <h2>把话存成线索</h2>
+        <label>类型</label>
+        <select id="c-mode">
+          <option value="lead">线索（含采购与时间）</option>
+          <option value="account">只记客户</option>
+          <option value="contact">只记联系人</option>
+          <option value="progress">项目进展</option>
+          <option value="visit">拜访记录</option>
+        </select>
+        <label>原话或粘贴公告文字</label>
+        <textarea id="c-text" placeholder="例：五华区教育局智慧校园平台，预算 680 万，联系人李文彬 13812345678，报名 12月26日，递交 12月30日 09:30"></textarea>
+        <div class="inline" style="margin-top:10px">
+          <button class="ghost" id="c-mic" type="button">🎤 语音输入</button>
+          <button class="primary" id="c-parse">AI 识别并预览</button>
+          <span class="muted" id="c-voice-hint">点麦克风直接说，边说边转文字；也可粘贴公告原文</span>
+        </div>
+      </div>
+      <div class="card" id="c-preview-card" hidden>
+        <h2>预览与确认</h2>
+        <div id="c-preview"></div>
+        <div class="inline" style="margin-top:12px">
+          <label style="margin:0">客户处理</label>
+          <select id="c-account-action" style="max-width:160px">
+            <option value="">自动判断</option>
+            <option value="link">挂到已有客户</option>
+            <option value="create">新建客户</option>
+            <option value="skip">先不建客户</option>
+          </select>
+          <button class="primary" id="c-commit">确认保存</button>
+          <button class="ghost" id="c-discard">丢弃</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-accounts" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <div class="inline">
+        <select id="a-scope" style="max-width:170px">
+          <option value="all">全部客户</option>
+          <option value="mine">我负责的</option>
+          <option value="followup">有待回访</option>
+        </select>
+        <input id="a-q" placeholder="搜客户名" class="grow">
+        <button class="ghost" id="a-refresh">刷新</button>
+      </div>
+    </div>
+    <div class="card" id="a-list"></div>
+  </section>
+
+  <section id="view-weekly" hidden>
+    <div class="card">
+      <div class="inline">
+        <input id="w-week" type="date" style="max-width:180px">
+        <button class="ghost" id="w-load">查看</button>
+        <button class="ghost" id="w-export">导出 Markdown</button>
+      </div>
+      <div id="w-body" style="margin-top:14px"></div>
+    </div>
+  </section>
+</main>
+
+<div class="drawer" id="drawer"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+const S = { user:null, csrf:null, dept:null, capture:null, projects:[] };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fen = (v) => v == null ? "—" : (v/100).toLocaleString("zh-CN", {maximumFractionDigits:0}) + " 元";
+const wan = (v) => v == null ? "预算待核实" : (v/1000000).toFixed(v % 1000000 ? 1 : 0) + " 万元";
+const STATE = {open:"待处理", assessing:"研判中", registered:"已报名", submitted:"已递交", won:"中标", lost:"未中", dropped:"已放弃", cancelled:"已撤销"};
+const KIND = {lead:"线索", tender:"投标机会", result:"结果", intel:"情报"};
+const MODE = {day:"上午", am:"上午", pm:"下午", exact:"约定时刻"};
+const DECISION = {verify_source:"先核来源", verify_condition:"补资格条件", hold:"先停一下",
+                  prioritize:"可以优先投入", insufficient:"资料不足", reference:"仅作参考", closed:"已结束"};
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600);
+}
+
+async function api(method, path, body, opts = {}) {
+  const headers = {"Content-Type":"application/json"};
+  if (method !== "GET") {
+    headers["X-CSRF-Token"] = S.csrf || "";
+    headers["Idempotency-Key"] = "web-" + crypto.randomUUID();
+  }
+  if (opts.version != null) headers["If-Match"] = String(opts.version);
+  const res = await fetch("/api/v1" + path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials:"same-origin"});
+  if (res.status === 204) return null;
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = {message:text}; }
+  if (!res.ok) {
+    const err = new Error((data && data.message) || ("请求失败 " + res.status));
+    err.code = data && data.code; err.status = res.status; err.data = data;
+    if (res.status === 401) { showLogin(); }
+    throw err;
+  }
+  return data;
+}
+
+function showLogin(msg) {
+  S.user = null; S.csrf = null;
+  $("nav").hidden = true; $("logout").hidden = true; $("who").textContent = "";
+  document.querySelectorAll("main > section").forEach(s => s.hidden = true);
+  $("view-login").hidden = false;
+  if (msg) $("login-msg").textContent = msg;
+}
+
+function showApp() {
+  $("view-login").hidden = true;
+  $("nav").hidden = false; $("logout").hidden = false;
+  $("who").textContent = S.user.display + " · " + (S.user.role === "admin" ? "管理员" : S.user.role === "manager" ? "主管" : "成员");
+  switchView("today");
+}
+
+function switchView(v) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = true);
+  $("view-" + v).hidden = false;
+  if (v === "today") loadToday();
+  if (v === "projects") loadProjects();
+  if (v === "accounts") loadAccounts();
+  if (v === "weekly") { if (!$("w-week").value) $("w-week").value = monday(new Date()); loadWeekly(); }
+}
+
+function monday(d) {
+  const x = new Date(d); const off = (x.getDay() + 6) % 7; x.setDate(x.getDate() - off);
+  return x.toISOString().slice(0, 10);
+}
+
+async function login() {
+  $("login-msg").textContent = "";
+  try {
+    const data = await api("POST", "/session", {login:$("login-name").value.trim(), password:$("login-pass").value});
+    S.user = data.user; S.csrf = data.csrf; S.dept = data.user.deptId;
+    showApp();
+  } catch (e) {
+    $("login-msg").textContent = e.message;
+  }
+}
+
+async function loadToday() {
+  try {
+    const d = await api("GET", `/today?deptId=${encodeURIComponent(S.dept)}`);
+    $("health-kv").innerHTML = `
+      <dt>采集状态</dt><dd>${{ok:"全部来源成功", partial:"部分来源失败", failed:"全部失败", stale:"长时间未更新", running:"正在采集", disabled:"未启用来源"}[d.health] || d.health}</dd>
+      <dt>上次成功</dt><dd>${d.lastSuccessAt ? new Date(d.lastSuccessAt).toLocaleString("zh-CN") : "—"}</dd>`;
+    const bar = $("health-bar");
+    if (d.health === "disabled") {
+      bar.hidden = false;
+      bar.textContent = "本部门没有启用任何采集来源：现在只接收手动录入的线索，不会自动发现新项目。";
+    } else if (d.health === "partial" || d.health === "failed" || d.health === "stale") {
+      bar.hidden = false;
+      bar.textContent = `采集不完整（${d.health}）：今天没看到新项目，不等于没有新项目。请到订阅里重采。`;
+    } else { bar.hidden = true; }
+
+    const box = $("today-list");
+    if (!d.actions || !d.actions.length) {
+      box.innerHTML = `<p class="empty">今天没有必须处理的事项</p>`;
+    } else {
+      box.innerHTML = d.actions.map(a => `
+        <div class="list-item row spread">
+          <div>
+            <div class="title">${esc(a.title || a.label || "")}</div>
+            <div class="muted">${esc(a.reason || a.detail || "")}${a.dueAt ? " · " + new Date(a.dueAt).toLocaleString("zh-CN") : ""}</div>
+          </div>
+          <button class="ghost" data-act="${esc(a.type || a.kind || "")}" data-id="${esc(a.projectId || a.id || "")}">去处理</button>
+        </div>`).join("");
+      box.querySelectorAll("button[data-id]").forEach(b => b.onclick = () => {
+        if (b.dataset.id) openProject(b.dataset.id); else switchView("projects");
+      });
+    }
+    $("today-extra").textContent = d.otherCount ? `另有 ${d.otherCount} 项` : "";
+    const [pool, mine] = await Promise.all([
+      api("GET", `/projects?deptId=${encodeURIComponent(S.dept)}&scope=pool`),
+      api("GET", `/projects?deptId=${encodeURIComponent(S.dept)}&scope=mine`),
+    ]);
+    const count = (x) => x.items.length + (x.nextCursor ? "+" : "");
+    $("board-kv").innerHTML = `
+      <dt>待认领</dt><dd>${count(pool)}</dd>
+      <dt>我跟进</dt><dd>${count(mine)}</dd>
+      <dt>未读提醒</dt><dd>${d.unread ?? 0}</dd>`;
+  } catch (e) { toast(e.message); }
+}
+
+async function loadProjects() {
+  const scope = $("p-scope").value, q = $("p-q").value.trim(), sort = $("p-sort").value;
+  try {
+    const d = await api("GET", `/projects?deptId=${encodeURIComponent(S.dept)}&scope=${scope}&sort=${sort}&q=${encodeURIComponent(q)}`);
+    S.projects = d.items;
+    const list = $("p-list");
+    if (!d.items.length) { list.innerHTML = `<p class="empty">没有符合条件的项目</p>`; return; }
+    list.innerHTML = d.items.map(p => `
+      <div class="list-item row spread">
+        <div>
+          <div class="title">${esc(p.title)}</div>
+          <div class="muted">${esc(p.buyerRaw || "")} · ${wan(p.amountFen)} · ${KIND[p.kind] || p.kind} · <span class="tag ${p.verification === "checked" ? "ok" : "warn"}">${p.verification === "checked" ? "来源已核实" : "来源待核实"}</span></div>
+        </div>
+        <div class="inline">
+          <span class="tag">${STATE[p.state] || p.state}</span>
+          <button class="ghost" data-open="${esc(p.id)}">查看</button>
+          ${p.ownerId || p.kind === "result" || p.kind === "intel" ? "" : `<button class="primary" data-claim="${esc(p.id)}">我来跟</button>`}
+        </div>
+      </div>`).join("");
+    list.querySelectorAll("button[data-open]").forEach(b => b.onclick = () => openProject(b.dataset.open));
+    list.querySelectorAll("button[data-claim]").forEach(b => b.onclick = async () => {
+      try {
+        const p = d.items.find(x => x.id === b.dataset.claim);
+        await api("POST", `/projects/${b.dataset.claim}/claim`, {}, {version:p.version});
+        toast("已认领，进入研判中"); loadProjects();
+      } catch (e) { toast(e.message); }
+    });
+  } catch (e) { toast(e.message); }
+}
+
+async function openProject(id) {
+  try {
+    const p = await api("GET", `/projects/${id}`);
+    const a = await api("GET", `/projects/${id}/assessment`).catch(() => null);
+    const nodes = (p.milestones || []).map(m => `
+      <tr><td>${esc(m.label || m.kind)}</td>
+          <td>${m.dueAt ? new Date(m.dueAt).toLocaleString("zh-CN") : esc(m.rawPhrase || "待补时间") + ' <span class="muted">（只有日期，确认前不算工时）</span>'}</td>
+          <td>${m.state === "done" ? '<span class="tag ok">已完成</span>' : m.state === "confirmed" ? '<span class="tag">待办</span>' : m.state === "void" ? '<span class="tag bad">已作废</span>' : '<span class="tag warn">待核实</span>'}</td></tr>`).join("");
+    $("panel").innerHTML = `
+      <div class="row spread"><h2 style="margin:0">${esc(p.title)}</h2><button class="ghost" id="drawer-close">关闭</button></div>
+      <p class="muted">${esc(p.buyerRaw || "")} ${p.code ? "· 编号 " + esc(p.code) : ""}</p>
+      <dl class="kv">
+        <dt>预算</dt><dd>${wan(p.amountFen)}${p.amountRaw ? "（原文：" + esc(p.amountRaw) + "）" : ""}</dd>
+        <dt>状态</dt><dd>${STATE[p.state] || p.state} · ${KIND[p.kind] || p.kind}</dd>
+        <dt>来源</dt><dd>${p.verification === "checked" ? "已核实" : "待核实"}${p.sourceUrl ? ` · <a href="${esc(p.sourceUrl)}" target="_blank" rel="noreferrer">原文</a>` : ""}</dd>
+        <dt>负责人</dt><dd>${p.ownerId ? esc(p.ownerId) : "未认领"}</dd>
+      </dl>
+      <h2 style="margin-top:18px">研判结论</h2>
+      ${a ? `<div class="row spread"><span class="score">${DECISION[a.decision] || a.decision}</span><span class="muted">${esc(a.reason)}</span></div>
+             <p>${esc(a.nextStep)}</p>` : '<p class="muted">暂无</p>'}
+      <h2 style="margin-top:18px">节点</h2>
+      <table><thead><tr><th>节点</th><th>时间</th><th>状态</th></tr></thead><tbody>${nodes || '<tr><td colspan="3" class="muted">还没有节点</td></tr>'}</tbody></table>
+      <div class="inline" style="margin-top:14px">
+        <button class="ghost" id="act-verify">来源已核实</button>
+        <button class="ghost" id="act-register">已报名</button>
+        <button class="ghost" id="act-submit">已递交</button>
+        <button class="ghost" id="act-won">中标</button>
+        <button class="ghost" id="act-lost">未中</button>
+      </div>`;
+    $("drawer").classList.add("on");
+    $("panel").scrollTop = 0;
+    $("drawer-close").onclick = () => $("drawer").classList.remove("on");
+    const transition = async (state, extra = {}) => {
+      try {
+        await api("POST", `/projects/${id}/transition`, {state, ...extra}, {version:p.version});
+        toast("已记录"); $("drawer").classList.remove("on"); loadProjects();
+      } catch (e) { toast(e.message); }
+    };
+    $("act-verify").onclick = async () => {
+      try { await api("PATCH", `/projects/${id}`, {verify:true, proof:"人工核对公告原文"}, {version:p.version});
+            toast("来源已核实"); $("drawer").classList.remove("on"); loadProjects(); }
+      catch (e) { toast(e.message); }
+    };
+    $("act-register").onclick = () => transition("registered", {reason:"已报名"});
+    $("act-submit").onclick = () => transition("submitted", {proof:"递交回执"});
+    $("act-won").onclick = () => { const v = prompt("中标金额（元）"); transition("won", {proof:"中标公告", wonFen: v ? Math.round(Number(v) * 100) : null}); };
+    $("act-lost").onclick = () => transition("lost", {proof:"结果公告"});
+  } catch (e) { toast(e.message); }
+}
+
+async function parseCapture() {
+  const text = $("c-text").value.trim();
+  if (!text) return toast("先写下原话或粘贴公告");
+  try {
+    const d = await api("POST", "/captures", {deptId:S.dept, mode:$("c-mode").value, rawText:text});
+    S.capture = d;
+    const f = d.fields || {};
+    const ms = (f.milestones || []).map(m => `<li>${esc(m.rawPhrase)} <span class="tag warn">${esc(m.kind)} 待核实</span></li>`).join("");
+    $("c-preview-card").hidden = false;
+    $("c-preview").innerHTML = `
+      <dl class="kv">
+        <dt>项目</dt><dd>${esc(f.title || "—")}</dd>
+        <dt>采购人</dt><dd>${esc(f.accountName || "—")}</dd>
+        <dt>预算</dt><dd>${wan(f.amountFen)}${f.amountRaw ? "（原文：" + esc(f.amountRaw) + "）" : ""}</dd>
+        <dt>联系人</dt><dd>${esc(f.contactName || "—")} ${esc(f.phone || "")}</dd>
+        <dt>回访</dt><dd>${f.followup ? esc(f.followup.localDay) + " " + (MODE[f.followup.period] || "") : "—"}</dd>
+      </dl>
+      ${ms ? "<p class='muted' style='margin:10px 0 4px'>识别到的节点（需你确认后才算数）</p><ul>" + ms + "</ul>" : ""}
+      ${(d.issues || []).length ? `<p class="muted">需要注意：${d.issues.map(esc).join("、")}</p>` : ""}
+      ${(d.accountCandidates || []).length ? `<p class="muted">已有同名客户：${d.accountCandidates.map(c => esc(c.name)).join("、")}。要挂到哪一个？</p>
+        <select id="c-link-account">${d.accountCandidates.map(c => `<option value="${esc(c.id)}|${c.version}">${esc(c.name)}${c.discriminator ? "（" + esc(c.discriminator) + "）" : ""}</option>`).join("")}</select>` : ""}`;
+  } catch (e) { toast(e.message); }
+}
+
+async function commitCapture() {
+  if (!S.capture) return;
+  const action = $("c-account-action").value;
+  const payload = {};
+  if (action) payload.accountAction = action;
+  if (action === "link") {
+    const sel = $("c-link-account");
+    if (!sel) return toast("没有可挂的客户，请选“新建客户”或“先不建客户”");
+    const parts = sel.value.split("|");
+    payload.accountId = parts[0];
+    payload.accountVersion = Number(parts[1]);
+  }
+  try {
+    const r = await api("POST", `/captures/${S.capture.id}/commit`, payload, {version:S.capture.version});
+    toast("已保存" + (r.followupId ? "，回访已排进计划" : ""));
+    S.capture = null; $("c-preview-card").hidden = true; $("c-text").value = "";
+  } catch (e) { toast(e.message); }
+}
+
+async function discardCapture() {
+  if (!S.capture) return;
+  try { await api("POST", `/captures/${S.capture.id}/discard`, {}, {version:S.capture.version}); }
+  catch (e) { toast(e.message); }
+  S.capture = null; $("c-preview-card").hidden = true;
+}
+
+async function loadAccounts() {
+  const scope = $("a-scope").value, q = $("a-q").value.trim();
+  try {
+    const d = await api("GET", `/accounts?deptId=${encodeURIComponent(S.dept)}&scope=${scope}&q=${encodeURIComponent(q)}`);
+    const list = $("a-list");
+    if (!d.items.length) { list.innerHTML = `<p class="empty">还没有客户档案</p>`; return; }
+    list.innerHTML = d.items.map(a => `
+      <div class="list-item row spread">
+        <div>
+          <div class="title">${esc(a.name)}</div>
+          <div class="muted">${a.projectCount || 0} 个项目 · ${a.wonCount ? "中标 " + a.wonCount + " 个" : "暂无中标"} · 累计 ${fen(a.wonFen)}${a.unknownWonCount ? " · " + a.unknownWonCount + " 个中标缺金额" : ""}</div>
+        </div>
+        <div class="inline">
+          <span class="tag ${a.relation === "partner" ? "ok" : ""}">${a.relation === "partner" ? "合作客户" : a.relation === "active" ? "在跟" : "潜在"}</span>
+          <button class="ghost" data-acc="${esc(a.id)}">详情</button>
+        </div>
+      </div>`).join("");
+    list.querySelectorAll("button[data-acc]").forEach(b => b.onclick = () => openAccount(b.dataset.acc));
+  } catch (e) { toast(e.message); }
+}
+
+async function openAccount(id) {
+  try {
+    const a = await api("GET", `/accounts/${id}`);
+    const plans = (a.followups || []).filter(f => f.state === "open").map(f => `
+      <div class="list-item row spread">
+        <div>${esc(f.summary)}<div class="muted">${esc(f.localDay)} ${MODE[f.period] || ""}</div></div>
+        <button class="ghost" data-done="${esc(f.id)}" data-ver="${f.version}">完成回访</button>
+      </div>`).join("");
+    const contacts = (a.contacts || []).map(c => `<li>${esc(c.display)} ${c.job ? "· " + esc(c.job) : ""} ${c.phoneMasked ? "· " + esc(c.phoneMasked) : ""}</li>`).join("");
+    $("panel").innerHTML = `
+      <div class="row spread"><h2 style="margin:0">${esc(a.name)}</h2><button class="ghost" id="drawer-close">关闭</button></div>
+      <dl class="kv">
+        <dt>关系</dt><dd>${a.relation === "partner" ? "合作客户" : a.relation === "active" ? "在跟" : "潜在"}</dd>
+        <dt>累计中标</dt><dd>${fen(a.wonFen)}${a.unknownWonCount ? "（" + a.unknownWonCount + " 个缺金额）" : ""}</dd>
+        <dt>最近联系</dt><dd>${a.lastContactAt ? new Date(a.lastContactAt).toLocaleString("zh-CN") : "—"}</dd>
+      </dl>
+      <h2 style="margin-top:16px">联系人</h2>
+      <ul>${contacts || "<li class='muted'>还没有联系人</li>"}</ul>
+      <h2 style="margin-top:16px">待办回访</h2>
+      ${plans || "<p class='muted'>没有未结回访</p>"}
+      <h2 style="margin-top:16px">项目</h2>
+      <table><tbody>${(a.projects || []).map(p => `<tr><td>${esc(p.title)}</td><td>${STATE[p.state] || p.state}</td><td class="right">${wan(p.amountFen)}</td></tr>`).join("") || "<tr><td class='muted'>暂无</td></tr>"}</tbody></table>`;
+    $("drawer").classList.add("on");
+    $("panel").scrollTop = 0;
+    $("drawer-close").onclick = () => $("drawer").classList.remove("on");
+    $("panel").querySelectorAll("button[data-done]").forEach(b => b.onclick = async () => {
+      const note = prompt("回访结果（一句话）") || "已完成回访";
+      try {
+        await api("PATCH", `/followups/${b.dataset.done}`, {action:"complete", summary:note}, {version:Number(b.dataset.ver)});
+        toast("回访已记录"); $("drawer").classList.remove("on"); loadAccounts();
+      } catch (e) { toast(e.message); }
+    });
+  } catch (e) { toast(e.message); }
+}
+
+async function loadWeekly() {
+  try {
+    const w = $("w-week").value;
+    const d = await api("GET", `/weekly?deptId=${encodeURIComponent(S.dept)}&week=${w}`);
+    $("w-body").innerHTML = `
+      <dl class="kv">
+        <dt>有效跟进</dt><dd>${d.effectiveProjects} 个项目</dd>
+        <dt>中标 / 未中</dt><dd>${d.won} / ${d.lost}</dd>
+        <dt>未结回访</dt><dd>${d.openFollowups}</dd>
+        <dt>逾期节点</dt><dd>${d.overdue}</dd>
+        <dt>数据版本</dt><dd>rev ${d.rev}${d.rev ? "（历史快照）" : "（本周实时）"}</dd>
+      </dl>
+      <table style="margin-top:12px"><thead><tr><th>项目</th><th>状态</th><th>本周</th></tr></thead>
+      <tbody>${(d.items || []).map(i => `<tr><td>${esc(i.title)}</td><td>${STATE[i.state] || i.state}</td><td class="muted">${esc(i.summary || "")}</td></tr>`).join("") || "<tr><td colspan='3' class='muted'>本周没有实质进展</td></tr>"}</tbody></table>`;
+  } catch (e) { toast(e.message); }
+}
+
+$("login-btn").onclick = login;
+$("login-pass").onkeydown = (e) => { if (e.key === "Enter") login(); };
+$("logout").onclick = async () => { try { await api("POST", "/session/end", {}); } catch {} showLogin("已退出"); };
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => switchView(b.dataset.view));
+$("p-refresh").onclick = loadProjects; $("p-scope").onchange = loadProjects; $("p-sort").onchange = loadProjects;
+$("p-q").onkeydown = (e) => { if (e.key === "Enter") loadProjects(); };
+$("a-refresh").onclick = loadAccounts; $("a-scope").onchange = loadAccounts;
+$("a-q").onkeydown = (e) => { if (e.key === "Enter") loadAccounts(); };
+/* ---------- 语音输入：浏览器自带语音识别，音频不出本机、不额外花钱 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const voice = { rec: null, on: false, base: "", final: "", interim: "" };
+
+function voiceHint(text, warn) {
+  const el = $("c-voice-hint");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = warn ? "var(--bad)" : "";
+}
+function voicePaint() {
+  $("c-text").value = voice.base + voice.final + voice.interim;
+}
+function stopVoice(msg, warn) {
+  voice.on = false;
+  if (voice.rec) { try { voice.rec.stop(); } catch (e) {} }
+  voice.rec = null;
+  $("c-mic").textContent = "🎤 语音输入";
+  if (msg) voiceHint(msg, warn);
+}
+function startVoice() {
+  if (!SR) { voiceHint("这个浏览器不支持语音识别，请用 Chrome / Edge / Safari，或直接粘贴文字", true); return; }
+  const rec = new SR();
+  rec.lang = "zh-CN";
+  rec.continuous = true;
+  rec.interimResults = true;
+  voice.base = $("c-text").value.trim() ? $("c-text").value.replace(/\s*$/, "") + " " : "";
+  voice.final = ""; voice.interim = "";
+  rec.onresult = (e) => {
+    let fin = "", itr = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) fin += r[0].transcript; else itr += r[0].transcript;
+    }
+    if (fin) { voice.final += fin; voice.interim = ""; } else { voice.interim = itr; }
+    voicePaint();
+  };
+  rec.onerror = (e) => {
+    const map = { "not-allowed": "没有麦克风权限，请在地址栏允许后再点一次", "no-speech": "没听清，再说一次",
+      "audio-capture": "没找到麦克风", "network": "语音服务连不上（Chrome 的语音要连境外服务）；可换 Edge 浏览器，或用手机输入法的麦克风说话",
+      "language-not-supported": "设备缺少中文语音包，可改用键盘听写" };
+    stopVoice(map[e.error] || "语音识别暂时不可用，先手动输入或粘贴", true);
+  };
+  rec.onend = () => { if (voice.on) stopVoice("已停止，识别结果可直接修改，或点「AI 识别并预览」"); };
+  try { rec.start(); } catch (e) { voiceHint("无法启动语音，稍后再试", true); return; }
+  voice.rec = rec; voice.on = true;
+  $("c-mic").textContent = "■ 结束语音";
+  voiceHint("正在听…说完点「结束语音」，文字会实时出现在上面");
+}
+$("c-mic").onclick = () => { if (voice.on) stopVoice("已停止。"); else startVoice(); };
+$("c-parse").onclick = parseCapture; $("c-commit").onclick = commitCapture; $("c-discard").onclick = discardCapture;
+$("w-load").onclick = loadWeekly;
+$("w-export").onclick = async () => {
+  const w = $("w-week").value;
+  const res = await fetch(`/api/v1/weekly/export?deptId=${encodeURIComponent(S.dept)}&week=${w}`, {credentials:"same-origin"});
+  if (!res.ok) { toast("导出失败：需要主管或管理员"); return; }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `周报-${w}.md`; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("drawer").onclick = (e) => { if (e.target === $("drawer")) $("drawer").classList.remove("on"); };
+
+(async () => {
+  try {
+    const me = await api("GET", "/session");
+    S.user = me.user; S.csrf = me.csrf; S.dept = me.user.deptId; showApp();
+  } catch { showLogin(""); }
+})();
+</script>
+</body>
+</html>

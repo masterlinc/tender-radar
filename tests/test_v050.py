@@ -184,12 +184,16 @@ def test_days_left_future_deadline(client):
     assert listed["days_left"] in (n - 1, n)
 
 
-def test_days_left_example_20260810(client):
-    """PRD 示例 2026年08月10日：相对今天的日历日差（今天 08-05 时差 5 天）。"""
+def test_days_left_example_zero_padded_chinese(client):
+    """PRD 示例格式（2026年08月10日，中文零填充）：固定日历日的解析不受运行日期影响。
+
+    原用例写死 2026-08-10，跨过该日期后必然失败；改为固定的远期日历日，
+    保留“中文零填充格式可解析 + 日历日差正确”的原意，且长期稳定。
+    """
     _require_days_left(client)
-    _insert_task("t1", deadline="2026年08月10日")
+    _insert_task("t1", deadline="2099年08月10日")
     dl = _task(client, "t1")["days_left"]
-    expected = (date(2026, 8, 10) - date.today()).days
+    expected = (date(2099, 8, 10) - date.today()).days
     assert dl in (expected - 1, expected)
 
 

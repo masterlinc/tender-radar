@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.cloudbase.net/cli/cloudbaserc.schema.json",
+  "envId": "<你的 CloudBase 环境 ID>",
+  "functionRoot": "functions",
+  "functions": [
+    {
+      "name": "radar",
+      "runtime": "Python3.9",
+      "handler": "index.main_handler",
+      "timeout": 20,
+      "memorySize": 512,
+      "installDependency": false,
+      "envVariables": {
+        "RADAR_DATA": "/tmp/radar",
+        "RADAR_COS_BUCKET": "<你的环境ID-APPID，如 6c69-xxx-1411126719>",
+        "RADAR_COS_REGION": "ap-shanghai",
+        "RADAR_COS_KEY": "radar/radar.db",
+        "RADAR_PREFIX": "/radar",
+        "RADAR_SECRET": "<替换为你自己的随机长串>"
+      }
+    }
+  ]
+}

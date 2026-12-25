@@ -30,3 +30,13 @@ feedback:
   llm_enhance: false
 schedule:
   time: "08:30"
+
+# v3.0 存储布局：库、上传件、备份统一挂在 storage.root 下
+# root 留空时取 用户目录/tenderradar；写相对路径时相对本配置文件所在目录，不依赖启动目录
+storage:
+  root: ""             # 例如 "./data" 或 "/srv/tenderradar"
+  db_main: "tender.db" # 机会库 + 客户库 + 事件流
+  seen_db: "seen.db"   # 抓取去重库，可单独清理
+  files: "files"       # 材料与投标文件（按内容哈希落盘）
+  backup: "backup"     # 迁移前与每日备份
+  legacy: []           # 遗留库路径，留空则自动找 webapp/data/tasks.db 与 data/seen.db
