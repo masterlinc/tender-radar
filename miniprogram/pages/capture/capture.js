@@ -201,6 +201,13 @@ Page({
     return { fields: fields }
   },
 
+  // 静默认领：失败了不影响保存结果，只是项目仍留在公共池
+  claimMine(pid) {
+    store.api.project(pid).then(function (p) {
+      if (p && !p.ownerId) return store.api.claim(pid, p.version)
+    }).catch(function () {})
+  },
+
   save() {
     const d = this.data.draft
     if (!d) return
@@ -209,8 +216,18 @@ Page({
     store.api.commit(d.id, d.version, this._body())
       .then((receipt) => {
         self.setData({ busy: false })
+        const pid = (receipt && receipt.projectId) || ''
+        // 自己录的立刻归自己，省得还要去“认领”一遍
+        if (pid) self.claimMine(pid)
         wx.showToast({ title: '已存下', icon: 'success' })
-        setTimeout(() => { wx.navigateBack({ delta: 1 }) }, 700)
+        setTimeout(function () {
+          if (pid && !self.projectId) {
+            // 新建的线索：直接打开刚存的这条，不用再回列表里翻
+            wx.redirectTo({ url: '/pages/lead/lead?id=' + pid })
+          } else {
+            wx.navigateBack({ delta: 1 })
+          }
+        }, 700)
       })
       .catch((err) => {
         self.setData({ busy: false, error: err.message || '保存失败' })

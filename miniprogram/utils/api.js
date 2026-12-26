@@ -125,7 +125,9 @@ const api = {
   discard: (id, version) =>
     request('POST', '/api/v1/captures/' + id + '/discard', {}, { idem: true, ifMatch: version }),
   projects: (query) => request('GET', '/api/v1/projects?' + query),
-  project: (id) => request('GET', '/api/v1/projects/' + id)
+  project: (id) => request('GET', '/api/v1/projects/' + id),
+  claim: (id, version) =>
+    request('POST', '/api/v1/projects/' + id + '/claim', {}, { idem: true, ifMatch: version })
 }
 
 module.exports = {

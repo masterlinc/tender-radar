@@ -23,7 +23,7 @@
         <view class="muted">{{todos.length}} 件</view>
       </view>
       <view wx:if="{{!todos.length}}" class="empty">今天没有要赶的节点</view>
-      <view wx:for="{{todos}}" wx:key="id" class="todo" data-id="{{item.projectId}}" bindtap="openLead">
+      <view wx:for="{{todos}}" wx:key="id" class="todo" data-id="{{item.projectId}}" data-kind="{{item.kind}}" data-label="{{item.label}}" data-sub="{{item.sub}}" bindtap="openTodo">
         <view class="todo-main">
           <view class="todo-label">{{item.label}}</view>
           <view class="muted">{{item.tag}}<block wx:if="{{item.sub && item.kind === 'followup'}}"> · {{item.sub}}</block></view>

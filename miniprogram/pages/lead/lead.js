@@ -25,13 +25,20 @@ Page({
 
   onLoad(query) {
     this.id = query.id
+    this.loaded = false
     this.load()
+  },
+
+  // 从“记进展”回来时重新拉一次，不然看到的还是进来那一刻的旧数据
+  onShow() {
+    if (this.id && this.loaded) this.load()
   },
 
   load() {
     const self = this
     this.setData({ loading: true, error: '' })
     store.api.project(this.id).then((p) => {
+      self.loaded = true
       self.setData({
         loading: false,
         p: Object.assign({}, p, { stateText: STATE[p.state] || p.state }),
@@ -43,7 +50,10 @@ Page({
           done: m.state === 'done'
         }))
       })
-    }).catch((err) => self.setData({ loading: false, error: err.message || '打不开' }))
+    }).catch((err) => {
+      self.loaded = true
+      self.setData({ loading: false, error: err.message || '打不开' })
+    })
   },
 
   goCapture() {

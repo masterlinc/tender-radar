@@ -130,8 +130,11 @@ def wx_home():
         todos = []
         if dept:
             rows = conn.execute(
-                "SELECT p.* FROM project p WHERE p.dept_id=? AND p.archived_at IS NULL AND p.owner_id=?"
-                " ORDER BY IFNULL(p.score,-1) DESC, p.updated_at DESC LIMIT 5", (dept, g.member["id"])
+                "SELECT p.* FROM project p WHERE p.dept_id=? AND p.archived_at IS NULL"
+                " AND (p.owner_id=? OR p.owner_id IS NULL)"
+                # 自己负责的排前面，其次按评分；否则刚认领的会被高分旧项目压到下面
+                " ORDER BY (p.owner_id=?) DESC, IFNULL(p.score,-1) DESC, p.updated_at DESC LIMIT 8",
+                (dept, g.member["id"], g.member["id"])
             ).fetchall()
             first_due = {}
             if rows:

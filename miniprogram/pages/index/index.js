@@ -106,8 +106,29 @@ Page({
     wx.navigateTo({ url: '/pages/capture/capture' })
   },
 
+  // 待办里两种：节点（有项目）和回访（只有客户，没有项目）
+  // 回访以前也走 openLead，拼出 ?id=undefined，后端必然 404
+  openTodo(e) {
+    const d = e.currentTarget.dataset
+    if (d.kind === 'milestone' && d.id && d.id !== 'undefined') {
+      wx.navigateTo({ url: '/pages/lead/lead?id=' + d.id })
+      return
+    }
+    wx.showModal({
+      title: d.label || '回访',
+      content: (d.sub || '回访') + '\n\n这是客户回访提醒，不挂在具体项目上。',
+      showCancel: false,
+      confirmText: '知道了'
+    })
+  },
+
   openLead(e) {
-    wx.navigateTo({ url: '/pages/lead/lead?id=' + e.currentTarget.dataset.id })
+    const id = e.currentTarget.dataset.id
+    if (!id || id === 'undefined' || id === 'null') {
+      wx.showToast({ title: '这条没有关联项目', icon: 'none' })
+      return
+    }
+    wx.navigateTo({ url: '/pages/lead/lead?id=' + id })
   },
 
   openCapture() {
