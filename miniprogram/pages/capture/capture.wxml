@@ -6,13 +6,25 @@
   </view>
 
   <view class="mic-area">
-    <view class="mic {{recording ? 'on' : ''}}" bindtap="toggleVoice">
-      <text class="mic-icon">{{recording ? '■' : '🎤'}}</text>
+    <!-- 声纹波形：只在录音时跳动，一眼看出有没有在录 -->
+    <view class="wave {{phase === 'recording' ? 'live' : ''}}">
+      <view wx:for="{{bars}}" wx:key="*this" class="bar"
+            style="animation-delay:{{index * 45}}ms;animation-duration:{{520 + (index % 5) * 90}}ms"></view>
     </view>
-    <view class="mic-tip">
-      <block wx:if="{{uploading}}">正在把这段录音转成文字…</block>
-      <block wx:elif="{{recording}}">正在听 {{recordSec}}s，说完点一下结束</block>
-      <block wx:else>点一下开始说，说完点一下，自动转文字</block>
+
+    <view class="mic {{phase === 'recording' ? 'on' : ''}}" bindtap="toggleVoice">
+      <text class="mic-icon">{{phase === 'recording' ? '■' : '🎤'}}</text>
+    </view>
+
+    <view class="mic-tip {{phase === 'recording' ? 'hot' : ''}}">
+      <block wx:if="{{phase === 'recording'}}">🔴 正在录音 {{recordSec}} 秒，说完点一下红圈</block>
+      <block wx:elif="{{phase === 'uploading'}}">正在把录音转成文字 {{progress}}%</block>
+      <block wx:elif="{{phase === 'starting'}}">正在打开麦克风…</block>
+      <block wx:else>点一下开始说，说完再点一下，自动转文字</block>
+    </view>
+
+    <view wx:if="{{phase === 'uploading'}}" class="prog">
+      <view class="prog-bar" style="width:{{progress}}%"></view>
     </view>
   </view>
 
@@ -23,7 +35,11 @@
   <textarea class="input-area" focus="{{inputFocus}}" bindblur="onBlur" placeholder="例如：曲靖职院要采购实训设备，预算 88 万，12月20日报名，12月28日递交标书，联系人张主任 138xxxx1234"
             value="{{text}}" bindinput="onText" auto-height maxlength="2000"></textarea>
 
-  <view wx:if="{{error}}" class="err">{{error}}</view>
+  <view wx:if="{{error}}" class="err">
+    <text>{{error}}</text>
+    <text wx:if="{{errorCode}}" class="err-code">（{{errorCode}}）</text>
+    <view wx:if="{{lastRec}}" class="retry" bindtap="retryUpload">这段不用重说 · 点这里重传</view>
+  </view>
 
   <button class="btn" bindtap="parse" loading="{{busy}}" disabled="{{busy}}">
     {{busy ? 'AI 正在理解…' : (draft ? '重新识别' : 'AI 识别一下')}}

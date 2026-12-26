@@ -8,6 +8,39 @@
 .mic.on { background: #dc2626; transform: scale(1.04); }
 .mic-icon { font-size: 76rpx; }
 .mic-tip { color: #64748b; font-size: 26rpx; margin-top: 18rpx; }
+.mic-tip.hot { color: #dc2626; font-weight: 600; }
+
+/* 声纹波形：录音中才跳动 */
+.wave {
+  display: flex; align-items: center; justify-content: center;
+  height: 110rpx; margin-bottom: 10rpx; opacity: 0;
+  transition: opacity .18s ease;
+}
+.wave.live { opacity: 1; }
+.bar {
+  width: 8rpx; height: 74rpx; margin: 0 4rpx; border-radius: 4rpx;
+  background: #dc2626; transform: scaleY(.2); transform-origin: center;
+  animation-name: wavePulse; animation-iteration-count: infinite;
+  animation-direction: alternate; animation-timing-function: ease-in-out;
+  animation-play-state: paused;
+}
+.wave.live .bar { animation-play-state: running; }
+@keyframes wavePulse {
+  from { transform: scaleY(.16); }
+  to   { transform: scaleY(1); }
+}
+
+.prog {
+  margin: 16rpx auto 0; width: 420rpx; height: 8rpx;
+  background: #e2e8f0; border-radius: 4rpx; overflow: hidden;
+}
+.prog-bar { height: 100%; background: #2563eb; border-radius: 4rpx; transition: width .2s linear; }
+
+.err-code { color: #94a3b8; font-size: 24rpx; }
+.retry {
+  margin-top: 12rpx; color: #2563eb; font-size: 26rpx;
+  text-decoration: underline;
+}
 
 .partial { color: #2563eb; font-size: 28rpx; padding: 12rpx 8rpx; }
 

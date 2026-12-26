@@ -39,8 +39,13 @@ Page({
     mode: 'lead',
     text: '',
     recording: false,
+    phase: 'idle',      // idle | starting | recording | uploading
     recordSec: 0,
     uploading: false,
+    progress: 0,
+    errorCode: '',
+    lastRec: null,
+    bars: [],
     partial: '',
     busy: false,
     voiceOk: true,
@@ -58,7 +63,10 @@ Page({
   onLoad(query) {
     this.projectId = (query && query.projectId) || ''
     if (this.projectId) this.setData({ mode: 'progress' })
-    this.setData({ voiceOk: voice.available() })
+    // 声纹波形：24 根柱子，每根延迟/周期不同才像真波形
+    const bars = []
+    for (let i = 0; i < 24; i++) bars.push(i)
+    this.setData({ voiceOk: voice.available(), bars: bars })
   },
 
   pickMode(e) {
@@ -76,41 +84,70 @@ Page({
   // 说话录入：录音 → 上传 → 腾讯云一句话识别 → 回填文本 → 直接开始理解
   toggleVoice() {
     const self = this
-    if (this.data.uploading) return
-    if (this.data.recording) {
+    const d = this.data
+    if (d.phase === 'uploading') return
+    if (d.phase === 'recording') {
+      this.setData({ phase: 'starting' })   // 防止连点重复 stop
       voice.stop()
-      this.setData({ recording: false })
       return
     }
-    this.setData({ error: '', voiceHint: '', partial: '' })
+    this.setData({ phase: 'starting', error: '', errorCode: '', progress: 0, recordSec: 0, partial: '' })
     voice.start({
-      onStart() { self.setData({ recording: true, recordSec: 0 }) },
+      onStart() { self.setData({ phase: 'recording', recording: true, recordSec: 0 }) },
       onTick(sec) { self.setData({ recordSec: sec }) },
-      onDone(r) {
-        self.setData({ recording: false, recordSec: 0, uploading: true })
-        store.api.transcribe(r.filePath, r.format)
-          .then((res) => {
-            const got = String(res.text || '').trim()
-            if (!got) {
-              self.setData({ uploading: false, error: '没听清，再说一遍或直接打字' })
-              return
-            }
-            const prev = String(self.data.text || '').replace(/[。；;，,\s]+$/, '')
-            const text = prev ? prev + '。' + got : got
-            self.setData({ uploading: false, text: text })
-            self.parse()
-          })
-          .catch((err) => {
-            self.setData({
-              uploading: false,
-              error: (err && err.message) || '这段录音没转成文字，直接打字也行'
-            })
-          })
-      },
+      onDone(rec) { self.upload(rec) },
       onError(err) {
-        self.setData({ recording: false, recordSec: 0, error: (err && err.message) || '录音失败' })
+        self.setData({
+          phase: 'idle', recording: false, recordSec: 0,
+          errorCode: (err && err.code) || '',
+          error: (err && err.message) || '录音失败'
+        })
       }
     })
+  },
+
+  // 上传并转写；失败时把那段录音留着，可以直接重传，不用重说
+  upload(rec) {
+    const self = this
+    this.setData({
+      phase: 'uploading', uploading: true, recording: false,
+      recordSec: 0, progress: 1, error: '', errorCode: ''
+    })
+    store.api.transcribe(rec.filePath, rec.format, function (p) {
+      self.setData({ progress: Math.max(1, Math.min(99, p)) })
+    })
+      .then((res) => {
+        const got = String(res.text || '').trim()
+        if (!got) {
+          self.setData({ phase: 'idle', uploading: false, progress: 0, error: '没听清，再说一遍或直接打字' })
+          return
+        }
+        const prev = String(self.data.text || '').replace(/[。；;，,\s]+$/, '')
+        self.setData({
+          phase: 'idle', uploading: false, progress: 100,
+          text: prev ? prev + '。' + got : got,
+          lastRec: null
+        })
+        voice.forget()
+        self.parse()
+      })
+      .catch((err) => {
+        self.setData({
+          phase: 'idle', uploading: false, progress: 0,
+          lastRec: rec,
+          errorCode: (err && err.code) || 'UNKNOWN',
+          error: (err && err.message) || '这段录音没转成文字，直接打字也行'
+        })
+      })
+  },
+
+  retryUpload() {
+    const rec = this.data.lastRec || voice.last()
+    if (!rec) {
+      this.setData({ error: '刚才那段录音已经不在了，重新说一次', errorCode: '', lastRec: null })
+      return
+    }
+    this.upload(rec)
   },
 
   parse() {

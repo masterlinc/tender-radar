@@ -63,13 +63,13 @@ function request(method, path, data, extra) {
  * 上传一段录音，换回文字（后端调腾讯云一句话识别）。
  * filePath 是 wx.getRecorderManager 录完给的临时路径。
  */
-function transcribe(filePath, format) {
+function transcribe(filePath, format, onProgress) {
   return new Promise(function (resolve, reject) {
     const header = {}
     const t = token()
     if (t) header.Authorization = 'Bearer ' + t
     header['Idempotency-Key'] = uuid()
-    wx.uploadFile({
+    const task = wx.uploadFile({
       url: config.baseUrl + '/api/v1/transcriptions',
       filePath: filePath,
       name: 'audio',
@@ -91,10 +91,23 @@ function transcribe(filePath, format) {
         }
         resolve(body)
       },
-      fail() {
+      fail(res) {
+        const msg = (res && res.errMsg) || ''
+        // 域名白名单/证书/TLS 被拦时 wx 会走到这里，给出可执行的话
+        if (/domain|合法域名|not in domain list/i.test(msg)) {
+          reject({ code: 'DOMAIN_BLOCKED', message: '上传域名没在小程序后台放行' })
+          return
+        }
+        if (/timeout/i.test(msg)) {
+          reject({ code: 'TIMEOUT', message: '上传超时了，检查下手机信号' })
+          return
+        }
         reject({ code: 'NETWORK', message: '录音没传上去，检查下手机信号' })
       }
     })
+    if (task && typeof task.onProgressUpdate === 'function' && typeof onProgress === 'function') {
+      task.onProgressUpdate(function (p) { onProgress((p && p.progress) || 0) })
+    }
   })
 }
 

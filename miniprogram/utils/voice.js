@@ -22,6 +22,7 @@ let startedAt = 0
 let ticker = null
 let active = false
 let handlers = {}
+let lastRec = null
 
 function clearTicker() {
   if (ticker) {
@@ -63,6 +64,16 @@ function ensurePermission() {
   })
 }
 
+/** onXxx 会叠加注册；先 off 再 on，保证一次录音只触发一次回调。 */
+function bindOff(m, name) {
+  try {
+    const off = m['off' + name]
+    if (typeof off === 'function') off.call(m)
+  } catch (e) {
+    /* 老基础库没有 off，忽略 */
+  }
+}
+
 function start(opts) {
   opts = opts || {}
   if (active) return Promise.resolve(false)
@@ -75,7 +86,26 @@ function start(opts) {
     handlers = opts
     active = true
 
+    // 看门狗：1.8 秒还没收到 onStart，说明麦克风没真正启动
+    // （常见于系统权限被拒、被其它 App 占用、机型不支持），必须明确告诉用户
+    let started = false
+    const guard = setTimeout(function () {
+      if (started) return
+      active = false
+      clearTicker()
+      opts.onError && opts.onError({
+        code: 'NO_START',
+        message: '麦克风没启动：检查手机设置里微信的麦克风权限'
+      })
+    }, 1800)
+
+    bindOff(m, 'Start')
+    bindOff(m, 'Stop')
+    bindOff(m, 'Error')
+
     m.onStart(function () {
+      started = true
+      clearTimeout(guard)
       startedAt = Date.now()
       clearTicker()
       ticker = setInterval(function () {
@@ -94,13 +124,16 @@ function start(opts) {
         return
       }
       if (duration < 1) {
-        opts.onError && opts.onError({ code: 'TOO_SHORT', message: '说得太短了，按住多说两秒' })
+        opts.onError && opts.onError({ code: 'TOO_SHORT', message: '说得太短了，点完麦克风多说两秒' })
         return
       }
-      opts.onDone && opts.onDone({ filePath: path, duration: duration, format: 'mp3' })
+      lastRec = { filePath: path, duration: duration, format: 'mp3' }
+      opts.onDone && opts.onDone(lastRec)
     })
 
     m.onError(function (err) {
+      started = true
+      clearTimeout(guard)
       active = false
       clearTicker()
       const msg = (err && err.errMsg) || ''
@@ -117,6 +150,8 @@ function start(opts) {
         encodeBitRate: 48000
       })
     } catch (e) {
+      started = true
+      clearTimeout(guard)
       active = false
       clearTicker()
       opts.onError && opts.onError({ code: 'RECORD_FAIL', message: '录音启动失败' })
@@ -134,6 +169,14 @@ function stop() {
   } catch (e) {
     /* 已经停了就不用再停 */
   }
+  // 兜底：2.5 秒还没等到 onStop，解锁并说明，避免下次点麦克风完全没反应
+  setTimeout(function () {
+    if (!active) return
+    active = false
+    if (handlers && handlers.onError) {
+      handlers.onError({ code: 'STOP_TIMEOUT', message: '这次录音没能正常结束，再点一下麦克风重来' })
+    }
+  }, 2500)
 }
 
 function recording() {
@@ -144,5 +187,7 @@ module.exports = {
   start: start,
   stop: stop,
   recording: recording,
+  last: function () { return lastRec },
+  forget: function () { lastRec = null },
   available: function () { return true }
 }
