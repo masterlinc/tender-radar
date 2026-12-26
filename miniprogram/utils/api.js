@@ -59,6 +59,45 @@ function request(method, path, data, extra) {
   })
 }
 
+/**
+ * 上传一段录音，换回文字（后端调腾讯云一句话识别）。
+ * filePath 是 wx.getRecorderManager 录完给的临时路径。
+ */
+function transcribe(filePath, format) {
+  return new Promise(function (resolve, reject) {
+    const header = {}
+    const t = token()
+    if (t) header.Authorization = 'Bearer ' + t
+    header['Idempotency-Key'] = uuid()
+    wx.uploadFile({
+      url: config.baseUrl + '/api/v1/transcriptions',
+      filePath: filePath,
+      name: 'audio',
+      formData: { format: format || 'mp3' },
+      header: header,
+      timeout: 45000,
+      success(res) {
+        let body = {}
+        try { body = JSON.parse(res.data || '{}') } catch (e) { body = {} }
+        if (res.statusCode === 401) {
+          clear()
+          wx.reLaunch({ url: '/pages/login/login' })
+          reject({ code: 'LOGIN_REQUIRED', message: '登录已过期，请重新登录' })
+          return
+        }
+        if (res.statusCode >= 400) {
+          reject({ code: body.code || 'HTTP_' + res.statusCode, message: body.message || '语音识别没成功' })
+          return
+        }
+        resolve(body)
+      },
+      fail() {
+        reject({ code: 'NETWORK', message: '录音没传上去，检查下手机信号' })
+      }
+    })
+  })
+}
+
 const api = {
   login: (login, password) =>
     request('POST', '/api/v1/wx/session', { login: login, password: password }),
@@ -66,6 +105,7 @@ const api = {
   logout: () => request('POST', '/api/v1/wx/session/end', {}, { idem: true }),
   home: (dept) => request('GET', '/api/v1/wx/home' + (dept ? '?deptId=' + dept : '')),
   parse: (payload) => request('POST', '/api/v1/captures', payload, { idem: true }),
+  transcribe: transcribe,
   commit: (id, version, body) =>
     request('POST', '/api/v1/captures/' + id + '/commit', body || {},
       { idem: true, ifMatch: version }),

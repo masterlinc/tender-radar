@@ -39,6 +39,8 @@ Page({
     mode: 'lead',
     text: '',
     recording: false,
+    recordSec: 0,
+    uploading: false,
     partial: '',
     busy: false,
     voiceOk: true,
@@ -71,34 +73,42 @@ Page({
     this.setData({ inputFocus: false })
   },
 
+  // 说话录入：录音 → 上传 → 腾讯云一句话识别 → 回填文本 → 直接开始理解
   toggleVoice() {
-    if (!this.data.voiceOk) {
-      // 插件不可用时，退化为「唤起键盘 + 输入法语音」
-      const self = this
-      this.setData({ inputFocus: false })
-      setTimeout(function () {
-        self.setData({
-          inputFocus: true,
-          voiceHint: '键盘弹出后，点输入法右下角的麦克风说话，说完文字会自动上屏'
-        })
-      }, 80)
-      return
-    }
+    const self = this
+    if (this.data.uploading) return
     if (this.data.recording) {
       voice.stop()
       this.setData({ recording: false })
       return
     }
-    const self = this
+    this.setData({ error: '', voiceHint: '', partial: '' })
     voice.start({
-      onStart() { self.setData({ recording: true, error: '', partial: '' }) },
-      onPartial(t) { self.setData({ partial: t }) },
-      onFinal(t) {
-        const text = self.data.text ? self.data.text + '。' + t : t
-        self.setData({ text: text, partial: '', recording: false })
+      onStart() { self.setData({ recording: true, recordSec: 0 }) },
+      onTick(sec) { self.setData({ recordSec: sec }) },
+      onDone(r) {
+        self.setData({ recording: false, recordSec: 0, uploading: true })
+        store.api.transcribe(r.filePath, r.format)
+          .then((res) => {
+            const got = String(res.text || '').trim()
+            if (!got) {
+              self.setData({ uploading: false, error: '没听清，再说一遍或直接打字' })
+              return
+            }
+            const prev = String(self.data.text || '').replace(/[。；;，,\s]+$/, '')
+            const text = prev ? prev + '。' + got : got
+            self.setData({ uploading: false, text: text })
+            self.parse()
+          })
+          .catch((err) => {
+            self.setData({
+              uploading: false,
+              error: (err && err.message) || '这段录音没转成文字，直接打字也行'
+            })
+          })
       },
       onError(err) {
-        self.setData({ recording: false, partial: '', error: err.message })
+        self.setData({ recording: false, recordSec: 0, error: (err && err.message) || '录音失败' })
       }
     })
   },

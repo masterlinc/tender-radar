@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from flask import Blueprint, g, jsonify, request
 
-from . import ai_extract, core, rules
+from . import ai_extract, asr, core, rules
 from .app import (body, dept_of, idem_key, if_match, require_auth, text_field)
 from .api_projects import load_project, milestone_out, project_out
 from .core import ApiError
@@ -629,4 +629,50 @@ def transcribe():
     blob = audio.read()
     if len(blob) > 8 * 1024 * 1024:
         raise ApiError(413, "TOO_LARGE", "音频超过 8 MiB")
-    raise ApiError(503, "DEPENDENCY_DOWN", "语音服务未接入，请先粘贴文字")
+    voice_format = (request.form.get("format") or "").strip().lower() or \
+        _guess_format(audio.filename or "", blob)
+    text, err = asr.transcribe(blob, voice_format)
+    if err:
+        # 转写失败不回滚任何东西：前端直接让用户改用键盘输入，不影响录入
+        raise ApiError(503, "DEPENDENCY_DOWN", _ASR_HINT.get(err, "语音识别暂时不可用，可改用键盘输入"),
+                       field=f"asr:{err}")
+    tid = core.new_id()
+    now = g.now
+    with g.db.write() as conn:
+        conn.execute(
+            "INSERT INTO transcription(id,member_id,provider,consent_at,expires_at,used_at)"
+            " VALUES (?,?,?,?,?,NULL)",
+            (tid, g.member["id"], "tencent-asr", core.utc(now), core.utc(now + timedelta(hours=2))),
+        )
+    return jsonify({
+        "id": tid,
+        "text": text,
+        "provider": "tencent-asr",
+        "consentAt": core.utc(now),
+        "expiresAt": core.utc(now + timedelta(hours=2)),
+    })
+
+
+_ASR_HINT = {
+    "NO_CREDENTIAL": "语音识别的凭证没配好，可先用键盘输入",
+    "UNAUTHORIZED": "语音识别服务尚未授权，可先用键盘输入",
+    "SERVICE_NOT_OPEN": "语音识别服务尚未开通，可先用键盘输入",
+    "TOO_LARGE": "这段录音太长了，请分成 1 分钟以内再说",
+    "BAD_FORMAT": "录音格式不支持，请重录",
+    "EMPTY_AUDIO": "没有收到录音",
+    "EMPTY_RESULT": "没听清，请在安静处再说一遍",
+    "TIMEOUT": "语音识别超时了，请再说一遍或改用键盘",
+}
+
+
+def _guess_format(filename: str, blob: bytes) -> str:
+    """从文件名或文件头判断音频格式，默认 mp3。"""
+    low = filename.lower()
+    for ext in ("mp3", "wav", "m4a", "aac", "speex", "silk", "ogg"):
+        if low.endswith("." + ext):
+            return "ogg-opus" if ext == "ogg" else ext
+    if blob[:4] == b"RIFF":
+        return "wav"
+    if blob[:4] == b"fLaC":
+        return "mp3"
+    return "mp3"

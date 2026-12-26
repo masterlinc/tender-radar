@@ -158,6 +158,11 @@ def _rate_ok(st: Settings) -> bool:
 
 def _reject_bad_json() -> None:
     ctype = (request.content_type or "").split(";")[0].strip()
+    # 语音转写走 multipart 上传音频，是唯一的非 JSON 写入口
+    if request.path == "/api/v1/transcriptions" and ctype == "multipart/form-data":
+        if request.content_length and request.content_length > 6 * 1024 * 1024:
+            raise ApiError(413, "TOO_LARGE", "音频超过 6 MiB")
+        return
     if ctype and ctype != "application/json":
         raise ApiError(400, "INVALID_JSON", "请求体必须是 application/json")
     if request.content_length and request.content_length > 128 * 1024:

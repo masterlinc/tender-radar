@@ -1,77 +1,148 @@
 /**
- * 语音转文字：优先用微信官方「同声传译」插件（免费、离线走微信通道）。
+ * 语音转文字：录一段音 → 上传后端 → 腾讯云一句话识别 → 文字。
  *
- * 插件需要在微信公众平台后台手动添加：
- *   设置 → 第三方设置 → 插件管理 → 添加「微信同声传译」→ 拿到后把 app.json 里
- *   的 "plugins" 段补上（片段见 miniprogram/README.md）。
- * 未添加插件时本模块自动降级：页面提示「请手动输入」，不影响其它功能。
+ * 为什么不用微信「同声传译」插件：个人主体小程序在后台插件市场搜不到该插件，
+ * 无法申请使用。改成自己录音 + 后端识别，既绕开插件限制，识别也在服务端统一。
+ *
+ * 用法：
+ *   voice.start({ onTick(sec), onDone({ filePath, duration, format }), onError({ code, message }) })
+ *   voice.stop()
  */
 const config = require('../config')
 
-// 个人主体小程序在后台插件市场搜不到「微信同声传译」（按 AppID 也搜不到），
-// 因此这里默认关闭插件调用：连 requirePlugin 都不执行，避免未在 app.json 声明插件时编译报错。
-// 如果以后后台能成功添加插件：把下面改成 true，并在 app.json 补 "plugins" 段（片段见 README）。
-const ENABLE_PLUGIN = false
-
-let plugin = null
-let manager = null
-let tried = false
-
-function available() {
-  if (!ENABLE_PLUGIN) return false
-  if (tried) return !!plugin
-  tried = true
-  try {
-    plugin = requirePlugin('WechatSI')
-  } catch (e) {
-    plugin = null
+const manager = (function () {
+  let ins = null
+  return function () {
+    if (!ins) ins = wx.getRecorderManager()
+    return ins
   }
-  return !!plugin
+})()
+
+let startedAt = 0
+let ticker = null
+let active = false
+let handlers = {}
+
+function clearTicker() {
+  if (ticker) {
+    clearInterval(ticker)
+    ticker = null
+  }
 }
 
-function recorder() {
-  if (!available()) return null
-  if (!manager) manager = plugin.getRecordRecognitionManager()
-  return manager
+/** 确认麦克风权限；已拒绝时引导去设置页。 */
+function ensurePermission() {
+  return new Promise(function (resolve) {
+    wx.getSetting({
+      success(res) {
+        const auth = (res && res.authSetting) || {}
+        if (auth['scope.record'] === true) return resolve(true)
+        if (auth['scope.record'] === false) {
+          wx.showModal({
+            title: '需要麦克风权限',
+            content: '说话录入要开麦克风。去设置里打开后，回来再按住说话。',
+            confirmText: '去设置',
+            success(r) {
+              if (r.confirm) {
+                wx.openSetting({ complete() { resolve(false) } })
+              } else {
+                resolve(false)
+              }
+            }
+          })
+          return
+        }
+        wx.authorize({
+          scope: 'scope.record',
+          success() { resolve(true) },
+          fail() { resolve(false) }
+        })
+      },
+      fail() { resolve(false) }
+    })
+  })
 }
 
-/**
- * 开始录音识别。
- * opts: { onPartial(text), onFinal(text), onError(err), onStart() }
- * 返回 true 表示已进入录音态。
- */
 function start(opts) {
-  const m = recorder()
-  if (!m) {
-    opts.onError && opts.onError({ code: 'UNSUPPORTED', message: '语音插件未启用，请直接打字' })
-    return false
-  }
-  m.onStart = () => opts.onStart && opts.onStart()
-  m.onRecognize = (res) => opts.onPartial && opts.onPartial(res.result || '')
-  m.onStop = (res) => {
-    const text = (res && res.result) || ''
-    if (text) opts.onFinal && opts.onFinal(text)
-    else opts.onError && opts.onError({ code: 'NO_SPEECH', message: '没听清，再说一次或直接打字' })
-  }
-  m.onError = (err) => {
-    const msg = (err && err.msg) || ''
-    if (/cancel/i.test(msg)) return
-    opts.onError && opts.onError({ code: 'RECORD_FAIL', message: msg || '录音失败，请重试' })
-  }
-  try {
-    m.start({ duration: config.recordMs, lang: 'zh_CN' })
+  opts = opts || {}
+  if (active) return Promise.resolve(false)
+  return ensurePermission().then(function (ok) {
+    if (!ok) {
+      opts.onError && opts.onError({ code: 'NO_PERMISSION', message: '没开麦克风权限，先用键盘打也行' })
+      return false
+    }
+    const m = manager()
+    handlers = opts
+    active = true
+
+    m.onStart(function () {
+      startedAt = Date.now()
+      clearTicker()
+      ticker = setInterval(function () {
+        if (opts.onTick) opts.onTick(Math.round((Date.now() - startedAt) / 1000))
+      }, 500)
+      opts.onStart && opts.onStart()
+    })
+
+    m.onStop(function (res) {
+      active = false
+      clearTicker()
+      const path = res && res.tempFilePath
+      const duration = res && res.duration ? Math.round(res.duration / 1000) : 0
+      if (!path) {
+        opts.onError && opts.onError({ code: 'NO_AUDIO', message: '没录上，再按一次' })
+        return
+      }
+      if (duration < 1) {
+        opts.onError && opts.onError({ code: 'TOO_SHORT', message: '说得太短了，按住多说两秒' })
+        return
+      }
+      opts.onDone && opts.onDone({ filePath: path, duration: duration, format: 'mp3' })
+    })
+
+    m.onError(function (err) {
+      active = false
+      clearTicker()
+      const msg = (err && err.errMsg) || ''
+      if (/cancel/i.test(msg)) return
+      opts.onError && opts.onError({ code: 'RECORD_FAIL', message: '录音失败，检查下麦克风或重试' })
+    })
+
+    try {
+      m.start({
+        duration: config.recordMs || 60000,
+        format: 'mp3',
+        sampleRate: 16000,
+        numberOfChannels: 1,
+        encodeBitRate: 48000
+      })
+    } catch (e) {
+      active = false
+      clearTicker()
+      opts.onError && opts.onError({ code: 'RECORD_FAIL', message: '录音启动失败' })
+      return false
+    }
     return true
-  } catch (e) {
-    opts.onError && opts.onError({ code: 'RECORD_FAIL', message: '录音启动失败' })
-    return false
-  }
+  })
 }
 
 function stop() {
-  const m = recorder()
-  if (m) {
-    try { m.stop() } catch (e) { /* 忽略重复停止 */ }
+  clearTicker()
+  if (!active) return
+  try {
+    manager().stop()
+  } catch (e) {
+    /* 已经停了就不用再停 */
   }
 }
 
-module.exports = { available: available, start: start, stop: stop }
+function recording() {
+  return active
+}
+
+module.exports = {
+  start: start,
+  stop: stop,
+  recording: recording,
+  available: function () { return true }
+}
