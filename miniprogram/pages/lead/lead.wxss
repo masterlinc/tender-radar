@@ -1,0 +1,7 @@
+.tag { font-size: 22rpx; color: #475569; background: #f1f5f9; border-radius: 8rpx; padding: 4rpx 14rpx; }
+.node { display: flex; align-items: center; padding: 18rpx 0; border-top: 1rpx solid #f1f5f9; }
+.node:first-of-type { border-top: none; }
+.node-left { flex: 1; font-size: 30rpx; }
+.node-left.done { color: #94a3b8; text-decoration: line-through; }
+.node-mid { width: 160rpx; text-align: center; color: #2563eb; font-size: 26rpx; }
+.node-right { width: 120rpx; text-align: right; color: #64748b; font-size: 24rpx; }

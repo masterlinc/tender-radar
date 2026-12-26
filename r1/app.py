@@ -56,8 +56,9 @@ def create_app(settings: Settings | None = None) -> Flask:
     from .api_grants import bp as grants_bp
     from .api_ops import bp as ops_bp
     from .api_projects import bp as project_bp
+    from .api_wx import bp as wx_bp
 
-    for bp in (auth_bp, project_bp, capture_bp, crm_bp, ops_bp, grants_bp):
+    for bp in (auth_bp, project_bp, capture_bp, crm_bp, ops_bp, grants_bp, wx_bp):
         app.register_blueprint(bp, url_prefix="/api/v1")
 
     # ---------- 静态前端 ----------
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> Flask:
         g.now = st.now()
         g.member = None
         g.session = None
+        g.auth_mode = "cookie"
 
         if not st.provisioned:
             raise ApiError(503, "DEPENDENCY_DOWN", "实例未完成开通，业务服务暂不可用")
@@ -145,7 +147,7 @@ def _rate_ok(st: Settings) -> bool:
     from .ratelimit import allow
 
     ip = request.headers.get("X-Forwarded-For", request.remote_addr or "-").split(",")[0].strip()
-    if request.path == "/api/v1/session" and request.method == "POST":
+    if request.path in ("/api/v1/session", "/api/v1/wx/session") and request.method == "POST":
         return allow(f"login:{ip}", 20, 900)
     if request.path == "/api/v1/transcriptions":
         return allow(f"voice:{ip}", 10, 60)
@@ -163,9 +165,21 @@ def _reject_bad_json() -> None:
 
 
 def _load_session(st: Settings) -> None:
+    """会话来源：浏览器 Cookie 优先；无 Cookie 时接受小程序/客户端的 Bearer 令牌。
+
+    Bearer 只用于原生客户端（微信小程序），不落 Cookie，因此天然免疫 CSRF；
+    两端口径一致：同一张 session_token 表、同一套 auth_epoch 失效规则。
+    """
     raw = request.cookies.get(st.cookie_name)
+    mode = "cookie"
+    if not raw:
+        auth = request.headers.get("Authorization") or ""
+        if auth[:7].lower() == "bearer ":
+            raw = auth[7:].strip()
+            mode = "bearer"
     if not raw:
         return
+    g.auth_mode = mode
     dg = core.digest(raw, st.secret)
     conn = g.db.connect()
     try:
@@ -181,7 +195,9 @@ def _load_session(st: Settings) -> None:
     now = st.now()
     if core.parse_utc(row["expires_at"]) < now:
         return
-    if core.parse_utc(row["last_at"]) and (now - core.parse_utc(row["last_at"])).total_seconds() > 30 * 60:
+    # 浏览器：30 分钟无操作即失效；小程序：允许 7 天闲置（销售常在户外，不能频繁重登）
+    idle_limit = 7 * 24 * 3600 if mode == "bearer" else 30 * 60
+    if core.parse_utc(row["last_at"]) and (now - core.parse_utc(row["last_at"])).total_seconds() > idle_limit:
         return
     if row["auth_epoch"] != row["m_epoch"] or not row["active"]:
         return
@@ -206,6 +222,8 @@ def _load_session(st: Settings) -> None:
 def _check_csrf() -> None:
     if getattr(g, "member", None) is None:
         return  # 未登录写请求由 require_auth 统一 401
+    if getattr(g, "auth_mode", "cookie") == "bearer":
+        return  # 原生客户端令牌不在 Cookie 里，不存在跨站伪造
     token = request.headers.get("X-CSRF-Token") or ""
     expect = (g.session or {}).get("csrf")
     if not token or not expect or core.digest(token, g.settings.secret) != expect:

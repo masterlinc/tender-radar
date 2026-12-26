@@ -1,0 +1,184 @@
+const store = require('../../utils/api')
+const voice = require('../../utils/voice')
+
+const MODES = [
+  { k: 'lead', t: '商机' },
+  { k: 'account', t: '客户' },
+  { k: 'visit', t: '拜访' },
+  { k: 'contact', t: '联系人' },
+  { k: 'progress', t: '进展' }
+]
+
+const KIND = {
+  document: '获取文件', signup: '报名', visit: '踏勘', deposit: '保证金',
+  submit: '递交', other: '其他'
+}
+
+const ISSUE = {
+  NO_DATE: '没识别到时间节点，可补一句「12月20日报名」',
+  MULTIPLE_DATES: '识别到多个日期，保存前扫一眼节点',
+  MISSING_UNIT: '没识别到采购单位，可手动补',
+  LINK_UNVERIFIED: '链接未核实，建议补单位名',
+  DUPLICATE_PROJECT: '系统里有疑似同一条线索',
+  CONTACT_CHOICE: '联系人请手动确认',
+  MISSING_ACCOUNT: '需要先关联客户'
+}
+
+function day(iso) {
+  if (!iso) return ''
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (m) return Number(m[2]) + '/' + Number(m[3])
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return (d.getMonth() + 1) + '/' + d.getDate()
+}
+
+Page({
+  data: {
+    modes: MODES,
+    mode: 'lead',
+    text: '',
+    recording: false,
+    partial: '',
+    busy: false,
+    voiceOk: true,
+    error: '',
+    draft: null,
+    edit: {},
+    milestones: [],
+    issueList: [],
+    dup: null,
+    savedFalse: true
+  },
+
+  onLoad(query) {
+    this.projectId = (query && query.projectId) || ''
+    if (this.projectId) this.setData({ mode: 'progress' })
+    this.setData({ voiceOk: voice.available() })
+  },
+
+  pickMode(e) {
+    this.setData({ mode: e.currentTarget.dataset.k, draft: null, issueList: [], milestones: [], dup: null })
+  },
+
+  onText(e) {
+    this.setData({ text: e.detail.value })
+  },
+
+  toggleVoice() {
+    if (this.data.recording) {
+      voice.stop()
+      this.setData({ recording: false })
+      return
+    }
+    const self = this
+    voice.start({
+      onStart() { self.setData({ recording: true, error: '', partial: '' }) },
+      onPartial(t) { self.setData({ partial: t }) },
+      onFinal(t) {
+        const text = self.data.text ? self.data.text + '。' + t : t
+        self.setData({ text: text, partial: '', recording: false })
+      },
+      onError(err) {
+        self.setData({ recording: false, partial: '', error: err.message })
+      }
+    })
+  },
+
+  parse() {
+    const text = (this.data.text || '').trim()
+    if (text.length < 4) {
+      this.setData({ error: '先说一句，或打几个字' })
+      return
+    }
+    const self = this
+    this.setData({ busy: true, error: '', draft: null })
+    const payload = { mode: this.data.mode, rawText: text, deptId: store.deptId() || undefined }
+    if (this.projectId) payload.projectId = this.projectId
+    store.api.parse(payload)
+      .then((res) => {
+        const f = res.fields || {}
+        const edit = {
+          title: f.title || '',
+          accountName: f.accountName || '',
+          contactName: f.contactName || '',
+          phone: f.phone || '',
+          amountYuan: f.amountFen ? String(Math.round(f.amountFen / 100)) : ''
+        }
+        const milestones = (f.milestones || []).slice(0, 4).map((m) => ({
+          kind: KIND[m.kind] || m.kind,
+          when: day(m.dueAt || m.dateDay) || '待定',
+          phrase: m.rawPhrase || ''
+        }))
+        const issueList = (res.issues || []).map((c) => ISSUE[c] || c)
+        const dup = (res.projectCandidates || [])[0] || null
+        self.setData({ busy: false, draft: res, edit: edit, milestones: milestones, issueList: issueList, dup: dup })
+      })
+      .catch((err) => self.setData({ busy: false, error: err.message || '识别失败' }))
+  },
+
+  onField(e) {
+    const key = e.currentTarget.dataset.field
+    const edit = Object.assign({}, this.data.edit)
+    edit[key] = e.detail.value
+    this.setData({ edit: edit })
+  },
+
+  _body() {
+    const e = this.data.edit
+    const fields = {}
+    if (e.title) fields.title = e.title
+    if (e.accountName) fields.accountName = e.accountName
+    if (e.contactName) fields.contactName = e.contactName
+    if (e.phone) fields.phone = e.phone
+    const yuan = Number(e.amountYuan)
+    if (e.amountYuan && !isNaN(yuan) && yuan > 0) fields.amountFen = Math.round(yuan * 100)
+    return { fields: fields }
+  },
+
+  save() {
+    const d = this.data.draft
+    if (!d) return
+    const self = this
+    this.setData({ busy: true, error: '' })
+    store.api.commit(d.id, d.version, this._body())
+      .then((receipt) => {
+        self.setData({ busy: false })
+        wx.showToast({ title: '已存下', icon: 'success' })
+        setTimeout(() => { wx.navigateBack({ delta: 1 }) }, 700)
+      })
+      .catch((err) => {
+        self.setData({ busy: false, error: err.message || '保存失败' })
+      })
+  },
+
+  appendExisting() {
+    const d = this.data.draft
+    const dup = this.data.dup
+    if (!d || !dup) return
+    const self = this
+    this.setData({ busy: true, error: '' })
+    const body = this._body()
+    body.duplicate = 'append'
+    body.duplicateId = dup.id
+    store.api.commit(d.id, d.version, body)
+      .then(() => {
+        self.setData({ busy: false })
+        wx.showToast({ title: '已追加进展', icon: 'success' })
+        setTimeout(() => { wx.navigateBack({ delta: 1 }) }, 700)
+      })
+      .catch((err) => self.setData({ busy: false, error: err.message || '追加失败' }))
+  },
+
+  reset() {
+    const d = this.data.draft
+    if (d) store.api.discard(d.id, d.version).catch(() => {})
+    this.setData({ text: '', draft: null, edit: {}, milestones: [], issueList: [], dup: null, error: '', partial: '' })
+  },
+
+  onUnload() {
+    if (this.data.recording) voice.stop()
+    const d = this.data.draft
+    if (d) store.api.discard(d.id, d.version).catch(() => {})
+  }
+})

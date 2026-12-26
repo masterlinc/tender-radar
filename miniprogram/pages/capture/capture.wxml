@@ -1,0 +1,78 @@
+<view class="wrap">
+
+  <view class="chips">
+    <view wx:for="{{modes}}" wx:key="k" class="chip {{mode === item.k ? 'on' : ''}}"
+          data-k="{{item.k}}" bindtap="pickMode">{{item.t}}</view>
+  </view>
+
+  <view class="mic-area">
+    <view class="mic {{recording ? 'on' : ''}}" bindtap="toggleVoice">
+      <text class="mic-icon">{{recording ? '■' : '🎤'}}</text>
+    </view>
+    <view class="mic-tip">
+      <block wx:if="{{recording}}">正在听… 说完点一下结束</block>
+      <block wx:elif="{{voiceOk}}">点一下开始说，再点结束</block>
+      <block wx:else>语音插件未启用，直接打字即可</block>
+    </view>
+  </view>
+
+  <view wx:if="{{partial}}" class="partial">{{partial}}</view>
+
+  <textarea class="input-area" placeholder="例如：曲靖职院要采购实训设备，预算 88 万，12月20日报名，12月28日递交标书，联系人张主任 138xxxx1234"
+            value="{{text}}" bindinput="onText" auto-height maxlength="2000"></textarea>
+
+  <view wx:if="{{error}}" class="err">{{error}}</view>
+
+  <button class="btn" bindtap="parse" loading="{{busy}}" disabled="{{busy}}">
+    {{draft ? '重新识别' : 'AI 识别一下'}}
+  </button>
+
+  <block wx:if="{{draft}}">
+    <view class="card preview">
+      <view class="row">
+        <view class="h2">识别结果</view>
+        <view class="muted">可以直接改</view>
+      </view>
+
+      <view class="field">
+        <view class="label">标题</view>
+        <input class="val" value="{{edit.title}}" data-field="title" bindinput="onField" />
+      </view>
+      <view class="field">
+        <view class="label">采购单位</view>
+        <input class="val" value="{{edit.accountName}}" data-field="accountName" bindinput="onField" placeholder="没识别到就补一下" />
+      </view>
+      <view class="field">
+        <view class="label">预算（元）</view>
+        <input class="val" type="digit" value="{{edit.amountYuan}}" data-field="amountYuan" bindinput="onField" placeholder="如 880000" />
+      </view>
+      <view class="field">
+        <view class="label">联系人</view>
+        <input class="val" value="{{edit.contactName}}" data-field="contactName" bindinput="onField" placeholder="选填" />
+      </view>
+      <view class="field">
+        <view class="label">电话</view>
+        <input class="val" type="number" value="{{edit.phone}}" data-field="phone" bindinput="onField" placeholder="选填" />
+      </view>
+
+      <view wx:if="{{milestones.length}}" class="nodes">
+        <view class="label">时间节点</view>
+        <view wx:for="{{milestones}}" wx:key="index" class="node">
+          <view class="node-kind">{{item.kind}}</view>
+          <view class="node-when">{{item.when}}</view>
+        </view>
+      </view>
+
+      <view wx:for="{{issueList}}" wx:key="index" class="issue">· {{item}}</view>
+    </view>
+
+    <view wx:if="{{dup}}" class="card dup">
+      <view class="h2">疑似重复</view>
+      <view class="muted gap">{{dup.title}}</view>
+      <view class="btn ghost gap" bindtap="appendExisting">追加到这条已有线索</view>
+    </view>
+
+    <button class="btn save" bindtap="save" loading="{{busy}}" disabled="{{busy}}">保存</button>
+    <view class="btn ghost gap" bindtap="reset">再录一条</view>
+  </block>
+</view>

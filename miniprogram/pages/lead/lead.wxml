@@ -1,0 +1,30 @@
+<view class="wrap">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:elif="{{error}}" class="card">
+    <view class="muted">{{error}}</view>
+    <view class="btn ghost gap" bindtap="load">重试</view>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="h1">{{p.title}}</view>
+      <view class="row gap">
+        <view class="muted">{{p.buyerRaw || '采购单位待补'}}</view>
+        <view class="tag">{{p.stateText}}</view>
+      </view>
+      <view wx:if="{{amount}}" class="amount gap">{{amount}}</view>
+    </view>
+
+    <view class="card">
+      <view class="h2">时间节点</view>
+      <view wx:if="{{!milestones.length}}" class="empty">还没有节点</view>
+      <view wx:for="{{milestones}}" wx:key="id" class="node">
+        <view class="node-left {{item.done ? 'done' : ''}}">{{item.label}}</view>
+        <view class="node-mid">{{item.when}}</view>
+        <view class="node-right">{{item.stateText}}</view>
+      </view>
+    </view>
+
+    <view class="btn" bindtap="goCapture">补一条进展</view>
+  </block>
+</view>

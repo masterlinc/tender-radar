@@ -369,7 +369,8 @@ def extract(norm_text: str, now: datetime, *, mode: str = "lead") -> tuple[dict,
         if d["kind"] == "visit_followup":
             followup = {"localDay": d["localDay"], "period": d["period"], "summary": "回访"}
             continue
-        node = {"kind": d["kind"], "rawPhrase": d["rawPhrase"][:500]}
+        node = {"kind": d["kind"], "rawPhrase": d["rawPhrase"][:500],
+                "dateDay": d["localDay"], "period": d["period"]}
         if d.get("dueAt"):
             node["dueAt"] = d["dueAt"].astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
         milestones.append(node)

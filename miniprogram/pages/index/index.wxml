@@ -1,0 +1,60 @@
+<view class="wrap">
+
+  <view class="head">
+    <view class="h1">{{user.display || '你好'}}</view>
+    <view class="muted">{{todayLabel}}<block wx:if="{{team}}"> · {{team}}</block></view>
+    <picker wx:if="{{departments.length > 1}}" range="{{departments}}" range-key="name" bindchange="pickDept">
+      <view class="deptpick">部门：{{dept.name || '请选择'}} ▾</view>
+    </picker>
+    <view wx:else class="muted">{{dept.name}}</view>
+  </view>
+
+  <view wx:if="{{error}}" class="card">
+    <view class="muted">{{error}}</view>
+    <view class="btn ghost gap" bindtap="load">重试</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="row">
+        <view class="h2">今天要做</view>
+        <view class="muted">{{todos.length}} 件</view>
+      </view>
+      <view wx:if="{{!todos.length}}" class="empty">今天没有要赶的节点</view>
+      <view wx:for="{{todos}}" wx:key="id" class="todo" data-id="{{item.projectId}}" bindtap="openLead">
+        <view class="todo-main">
+          <view class="todo-label">{{item.label}}</view>
+          <view class="muted">{{item.tag}}<block wx:if="{{item.sub && item.kind === 'followup'}}"> · {{item.sub}}</block></view>
+        </view>
+        <view class="todo-when {{item.when !== '今天' ? 'warn' : ''}}">{{item.when}}</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="row">
+        <view class="h2">我跟的线索</view>
+        <view class="muted">{{leads.length}} 条</view>
+      </view>
+      <view wx:if="{{!leads.length}}" class="empty">还没有线索</view>
+      <view wx:if="{{!leads.length}}" class="empty" style="padding-top:0">点下面按钮，说一句就存下来</view>
+      <view wx:for="{{leads}}" wx:key="id" class="lead" data-id="{{item.id}}" bindtap="openLead">
+        <view class="lead-title">{{item.title}}</view>
+        <view class="row gap">
+          <view class="muted">{{item.buyer || '单位待补'}}</view>
+          <view wx:if="{{item.amount}}" class="amount">{{item.amount}}</view>
+        </view>
+        <view class="row gap">
+          <view class="muted">{{item.next}}</view>
+          <view class="tag">{{item.stateText}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view class="fab" bindtap="goCapture">
+    <text class="fab-icon">🎤</text>
+    <text>说一句，存商机</text>
+  </view>
+</view>

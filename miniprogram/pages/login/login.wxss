@@ -1,0 +1,13 @@
+.login { min-height: 100vh; background: #0f172a; padding: 120rpx 48rpx; box-sizing: border-box; }
+.brand { text-align: center; color: #fff; margin-bottom: 80rpx; }
+.logo { font-size: 96rpx; }
+.title { font-size: 52rpx; font-weight: 700; margin-top: 20rpx; }
+.sub { color: #94a3b8; font-size: 28rpx; margin-top: 16rpx; }
+
+.form { background: #fff; border-radius: 28rpx; padding: 40rpx 36rpx; }
+.input {
+  border: 1rpx solid #e2e8f0; background: #f8fafc; border-radius: 14rpx;
+  padding: 26rpx; margin-bottom: 24rpx; font-size: 32rpx;
+}
+.tip { color: #dc2626; font-size: 26rpx; margin-bottom: 16rpx; }
+.hint { color: #94a3b8; font-size: 24rpx; text-align: center; margin-top: 24rpx; }

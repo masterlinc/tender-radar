@@ -1,0 +1,22 @@
+.head { padding: 8rpx 8rpx 24rpx; }
+.deptpick { color: #2563eb; font-size: 26rpx; margin-top: 8rpx; }
+
+.todo { display: flex; align-items: center; justify-content: space-between; padding: 20rpx 0; border-top: 1rpx solid #f1f5f9; }
+.todo:first-of-type { border-top: none; }
+.todo-label { font-size: 30rpx; font-weight: 600; }
+.todo-when { font-size: 26rpx; color: #64748b; }
+.todo-when.warn { color: #dc2626; font-weight: 600; }
+
+.lead { padding: 20rpx 0; border-top: 1rpx solid #f1f5f9; }
+.lead:first-of-type { border-top: none; }
+.lead-title { font-size: 32rpx; font-weight: 600; line-height: 1.4; }
+.tag { font-size: 22rpx; color: #475569; background: #f1f5f9; border-radius: 8rpx; padding: 4rpx 14rpx; }
+
+.fab {
+  position: fixed; left: 40rpx; right: 40rpx; bottom: 48rpx;
+  height: 108rpx; border-radius: 999rpx; background: #0f172a; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 34rpx; font-weight: 600;
+  box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, .35);
+}
+.fab-icon { margin-right: 14rpx; font-size: 38rpx; }

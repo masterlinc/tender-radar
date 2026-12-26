@@ -1,0 +1,15 @@
+<view class="login">
+  <view class="brand">
+    <view class="logo">📡</view>
+    <view class="title">标讯雷达</view>
+    <view class="sub">在外面，说一句就存下商机</view>
+  </view>
+
+  <view class="form">
+    <input class="input" placeholder="账号" value="{{login}}" bindinput="onLogin" confirm-type="next" />
+    <input class="input" placeholder="密码" password value="{{password}}" bindinput="onPwd" confirm-type="go" bindconfirm="submit" />
+    <view wx:if="{{tip}}" class="tip">{{tip}}</view>
+    <button class="btn" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">登录</button>
+    <view class="hint">用公司分配的账号登录，登录一次可保持很久</view>
+  </view>
+</view>

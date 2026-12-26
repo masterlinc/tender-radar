@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, g, jsonify, request
 
@@ -12,6 +12,24 @@ from .api_projects import load_project, milestone_out, project_out
 from .core import ApiError
 
 bp = Blueprint("capture_v1", __name__)
+
+def node_due(node: dict) -> str | None:
+    """把候选节点落成具体时刻：有明确时刻用它，只有日期就补当天 09:00（本地时区）。
+
+    原先只有「1月8日 9:30」这种带时刻的才写 due_at，「1月8日报名」会变成无日期节点，
+    导致「今天要做」「逾期」两侧都看不到它——这是移动端录入最主要的场景。
+    """
+    if node.get("dueAt"):
+        return node["dueAt"]
+    raw = node.get("dateDay")
+    if not raw:
+        return None
+    try:
+        d = date.fromisoformat(str(raw)[:10])
+    except ValueError:
+        return None
+    return core.utc(datetime(d.year, d.month, d.day, 9, 0, tzinfo=core.TZ))
+
 
 DRAFT_MINUTES = 15
 UNDO_SECONDS = 10
@@ -387,7 +405,7 @@ def commit_capture(cid: str):
                 conn.execute(
                     "INSERT INTO milestone(id,project_id,kind,due_at,raw_phrase,state,version)"
                     " VALUES (?,?,?,?,?,'candidate',1)",
-                    (mid, project_id, node.get("kind") or "other", node.get("dueAt"),
+                    (mid, project_id, node.get("kind") or "other", node_due(node),
                      (node.get("rawPhrase") or "原文未给时间")[:500]))
                 created.append(("milestone", mid))
 
