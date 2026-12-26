@@ -122,3 +122,30 @@ def test_mode_account_skipped(monkeypatch):
     out, _, used = ai_extract.enrich(TEXT, "account", fields, issues, NOW)
     assert used is False
     assert out is fields
+
+
+def test_relative_dates_offline():
+    """相对时间只做日历换算，换算不出不瞎猜。"""
+    now = datetime(2026, 12, 26, 23, 0, tzinfo=NOW.tzinfo)
+    assert ai_extract._relative_date("月底前交标书", now, "submit")["localDay"] == "2026-12-31"
+    assert ai_extract._relative_date("年底前给个方案", now, None)["localDay"] == "2026-12-31"
+    assert ai_extract._relative_date("下月初", now, None)["localDay"] == "2027-01-01"
+    assert ai_extract._relative_date("下月底", now, None)["localDay"] == "2027-01-31"
+    assert ai_extract._relative_date("明年初", now, None)["localDay"] == "2027-02-01"
+    assert ai_extract._relative_date("看情况吧", now, None) is None
+
+
+def test_relative_phrase_from_model_fills_node(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test")
+    text = "他们下学期想上机器人实训课，说年底前给个方案"
+    monkeypatch.setattr(ai_extract, "_post", lambda payload: {
+        "title": "机器人实训课方案", "accountName": "云南医药健康职业学院",
+        "summary": "拜访并提出方案",
+        "dates": [{"kind": "submit", "rawPhrase": "年底前"}],
+    })
+    out, issues, used = ai_extract.enrich(text, "lead", {}, [], NOW)
+    assert used is True
+    node = (out.get("milestones") or [{}])[0]
+    assert node.get("kind") == "submit"
+    assert node.get("dateDay") == f"{NOW.year}-12-31"
+    assert "NO_DATE" not in issues

@@ -26,8 +26,9 @@
   <view wx:if="{{error}}" class="err">{{error}}</view>
 
   <button class="btn" bindtap="parse" loading="{{busy}}" disabled="{{busy}}">
-    {{draft ? '重新识别' : 'AI 识别一下'}}
+    {{busy ? 'AI 正在理解…' : (draft ? '重新识别' : 'AI 识别一下')}}
   </button>
+  <view wx:if="{{busy}}" class="muted busy-tip">正在读这句话，一般 3–8 秒</view>
 
   <block wx:if="{{draft}}">
     <view class="card preview">

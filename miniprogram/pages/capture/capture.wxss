@@ -32,3 +32,5 @@
 
 .dup { border: 2rpx solid #fbbf24; }
 .save { margin-top: 20rpx; }
+
+.busy-tip { margin-top: 12rpx; text-align: center; }

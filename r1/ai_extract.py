@@ -13,19 +13,20 @@
 """
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import re
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime, time
 from typing import Any
 
 from . import rules
 
 API_URL = os.environ.get("DEEPSEEK_BASE", "https://api.deepseek.com").rstrip("/") + "/chat/completions"
 MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-chat")
-TIMEOUT = float(os.environ.get("DEEPSEEK_TIMEOUT", "9"))
+TIMEOUT = float(os.environ.get("DEEPSEEK_TIMEOUT", "12"))
 MAX_TEXT = 4000
 
 PHONE_RE = re.compile(r"^1[3-9]\d{9}$")
@@ -35,7 +36,8 @@ SYSTEM = """你是招投标商机录入助手，把销售口述整理成结构�
 
 硬规则：
 1. 只能抽取原文里出现过的信息，不许推测、不许补全、不许换算。
-2. 日期、金额、电话原样摘抄成短语，不要自己算成具体日期。
+2. 日期、金额、电话原样摘抄成短语，不要自己算成具体日期；
+   「月底前」「年底前」「下月初」「下周」这类相对时间同样要摘出来，rawPhrase 保持原话。
 3. 不确定或原文没有的字段，给 null。
 4. 输出字段（全部必填，没有就给 null）：
    title：项目名或「单位+采购内容」，不超过 30 字
@@ -165,6 +167,37 @@ def ask(text: str, mode: str, known: dict) -> dict | None:
     return _post(payload)
 
 
+def _relative_date(phrase: str, now: datetime, kind_hint):
+    """把「月底前/年底前/下月初」这类相对时间按日历换算成具体日期。
+
+    只做日历换算，不推断业务含义；换算不出就返回 None。
+    """
+    y, m = now.year, now.month
+    target = None
+    if "明年初" in phrase:
+        target = (y + 1, 2, 1)
+    elif "年底" in phrase or "年末" in phrase:
+        target = (y, 12, 31)
+    elif "下月初" in phrase:
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        target = (ny, nm, 1)
+    elif "下月底" in phrase or "下个月底" in phrase or "下个月末" in phrase:
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        target = (ny, nm, calendar.monthrange(ny, nm)[1])
+    elif "月底" in phrase or "月末" in phrase or "这个月" in phrase or "本月" in phrase:
+        target = (y, m, calendar.monthrange(y, m)[1])
+    if not target:
+        return None
+    d = date(*target)
+    kind = kind_hint if kind_hint in KINDS else "other"
+    return {
+        "kind": kind,
+        "localDay": d.isoformat(),
+        "period": "day",
+        "dueAt": datetime.combine(d, time(9, 0), tzinfo=now.tzinfo),
+    }
+
+
 def _merge_dates(fields: dict, ai: dict, text: str, now: datetime, issues: list[str]) -> None:
     """模型给的日期短语，统一回到 rules.parse_dates 解析，保证与规则同源。"""
     items = ai.get("dates")
@@ -183,7 +216,11 @@ def _merge_dates(fields: dict, ai: dict, text: str, now: datetime, issues: list[
         # 短语不在原文里就丢弃，防止模型编造
         if phrase not in text:
             continue
-        for d in rules.parse_dates(phrase, now):
+        parsed = rules.parse_dates(phrase, now)
+        if not parsed:
+            rel = _relative_date(phrase, now, kind_hint)
+            parsed = [rel] if rel else []
+        for d in parsed:
             if d["kind"] == "visit_followup":
                 if not followup:
                     followup = {"localDay": d["localDay"], "period": d["period"], "summary": "回访"}
