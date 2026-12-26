@@ -25,6 +25,15 @@
       </view>
     </view>
 
+    <view class="card">
+      <view class="h2">进展记录</view>
+      <view wx:if="{{!activities.length}}" class="empty">还没有进展，点下面补一条</view>
+      <view wx:for="{{activities}}" wx:key="id" class="act">
+        <view class="act-body">{{item.body}}</view>
+        <view class="muted small">{{item.when}}<block wx:if="{{item.actor}}"> · {{item.actor}}</block></view>
+      </view>
+    </view>
+
     <view class="btn" bindtap="goCapture">补一条进展</view>
   </block>
 </view>

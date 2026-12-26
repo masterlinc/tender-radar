@@ -283,7 +283,7 @@ def today():
 
 def label_of(kind: str) -> str:
     return {"document": "获取文件", "signup": "报名", "visit": "踏勘", "deposit": "保证金",
-            "submit": "递交", "other": "其他"}.get(kind, kind)
+            "submit": "递交", "need": "需求时间", "other": "其他"}.get(kind, kind)
 
 
 # ---------------- 列表 ----------------
@@ -393,6 +393,14 @@ def get_project(pid: str):
                            "publishedAt": n["published_at"]}
                           for n in conn.execute("SELECT * FROM notice WHERE project_id=? ORDER BY rev DESC, received_at DESC",
                                                 (pid,)).fetchall()]
+        out["activities"] = [
+            {"id": a["id"], "kind": a["kind"], "body": a["body"], "at": a["at"],
+             "actor": (conn.execute("SELECT display FROM member WHERE id=?", (a["actor_id"],)).fetchone()
+                       or {"display": ""})["display"]}
+            for a in conn.execute(
+                "SELECT * FROM activity WHERE project_id=? AND void_at IS NULL"
+                " ORDER BY at DESC LIMIT 10", (pid,)).fetchall()
+        ]
         acct = None
         if row["account_id"]:
             a = conn.execute("SELECT * FROM account WHERE id=?", (row["account_id"],)).fetchone()

@@ -34,4 +34,40 @@ def upgrade(conn, settings) -> dict:
         conn.executescript(_grants_sql())
 
     made = policy.migrate_legacy(conn, settings)
-    return {"columnAdded": added_column, "grantTables": not has_grants, "grantsIssued": made}
+    rebuilt = _milestone_kind(conn)
+    return {"columnAdded": added_column, "grantTables": not has_grants,
+            "grantsIssued": made, "milestoneRebuilt": rebuilt}
+
+
+def _milestone_kind(conn) -> bool:
+    """milestone.kind 增加了 'need'（需求时间）。SQLite 改不了 CHECK，只能重建表。
+
+    旧库若还带着老的 CHECK，用户说「月底前要采购」保存就会 500。
+    """
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='milestone'").fetchone()
+    if not row or "'need'" in (row[0] or ""):
+        return False
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(milestone)").fetchall()]
+    text = (Path(__file__).parent / "schema.sql").read_text(encoding="utf-8")
+    start = text.index("CREATE TABLE milestone(")
+    end = text.index("CREATE INDEX milestone_next", start)
+    seg = text[start:end].replace("CREATE TABLE milestone(", "CREATE TABLE milestone__new(", 1)
+    names = ", ".join(cols)
+    # 有触发器引用 milestone，DROP TABLE 时会重新解析而报错，先摘掉、后恢复
+    trigs = [(r[0], r[1]) for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE type='trigger'")
+             if "milestone" in (r[1] or "")]
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        for name, _sql in trigs:
+            conn.execute(f"DROP TRIGGER IF EXISTS {name}")
+        conn.executescript(seg)
+        conn.execute(f"INSERT INTO milestone__new({names}) SELECT {names} FROM milestone")
+        conn.execute("DROP TABLE milestone")
+        conn.execute("ALTER TABLE milestone__new RENAME TO milestone")
+        conn.execute("CREATE INDEX IF NOT EXISTS milestone_next ON milestone(project_id,state,due_at)")
+        for _name, sql in trigs:
+            conn.executescript(sql)
+        conn.commit()
+    finally:
+        conn.execute("PRAGMA foreign_keys=ON")
+    return True

@@ -230,7 +230,11 @@ Page({
         }, 700)
       })
       .catch((err) => {
-        self.setData({ busy: false, error: err.message || '保存失败' })
+        const msg = err.message || '保存失败'
+        self.setData({ busy: false, error: msg })
+        if (err.code === 'NEED_DETAIL') {
+          wx.showModal({ title: '还差一句', content: msg, showCancel: false, confirmText: '我再说一遍' })
+        }
       })
   },
 

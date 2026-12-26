@@ -68,7 +68,7 @@ CREATE TABLE notice(
 CREATE INDEX notice_proj ON notice(project_id,received_at);
 CREATE TABLE milestone(
  id TEXT PRIMARY KEY NOT NULL,project_id TEXT NOT NULL REFERENCES project,notice_id TEXT REFERENCES notice,
- kind TEXT NOT NULL CHECK(kind IN('document','signup','visit','deposit','submit','other')),
+ kind TEXT NOT NULL CHECK(kind IN('document','signup','visit','deposit','submit','need','other')),
  due_at TEXT,raw_phrase TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN('candidate','confirmed','done','superseded','void')),
  confirmed_by TEXT REFERENCES member,completed_by TEXT REFERENCES member,completed_at TEXT,receipt_ref TEXT,version INTEGER NOT NULL DEFAULT 1,
  CHECK(state NOT IN('confirmed','done') OR (due_at IS NOT NULL AND confirmed_by IS NOT NULL)),

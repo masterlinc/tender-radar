@@ -527,7 +527,8 @@ def build_weekly(conn, dept: str, week: str) -> dict:
 @bp.get("/weekly")
 @require_auth
 def weekly():
-    week = request.args.get("week") or date.today().isoformat()
+    # 默认取本周周一：直接拿今天会撞「week 必须是周一」，用户点周报就报错
+    week = request.args.get("week") or (date.today() - timedelta(days=date.today().weekday())).isoformat()
     with g.db.read() as conn:
         dept = dept_of(conn, request.args.get("deptId"))
         data = build_weekly(conn, dept, week)
@@ -541,7 +542,8 @@ def weekly():
 @bp.get("/weekly/export")
 @require_auth
 def export_weekly():
-    week = request.args.get("week") or date.today().isoformat()
+    # 默认取本周周一：直接拿今天会撞「week 必须是周一」，用户点周报就报错
+    week = request.args.get("week") or (date.today() - timedelta(days=date.today().weekday())).isoformat()
     proj, _depts = policy.weekly_projection(g.db.connect(), g.member)
     # 经营查看只有脱敏汇总（M04：禁止导出）；导出要部门主管或账号管理
     if proj == "mine" or (proj == "company" and not g.policy["can"]["adminAll"] and not g.policy["depts"]):

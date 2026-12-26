@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import calendar
 import math
 import re
 import unicodedata
@@ -152,6 +153,8 @@ KIND_WORDS = (
     ("signup", ("报名", "申领")),
     ("visit", ("踏勘", "现场考察", "答疑")),
     ("document", ("获取", "下载", "领取", "购买招标文件")),
+    # 口述里最常见的「这个月底前要采购」这类需求时间，原来一律落「其他」
+    ("need", ("采购", "需求", "使用", "启用", "开工", "上线")),
 )
 
 
@@ -197,6 +200,69 @@ def _kind_of(clause: str, pos: int) -> str:
 
 DATE_RE = re.compile(r"(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?\s*(?:(上午|下午|中午|晚上)?\s*(\d{1,2})\s*[:：]\s*(\d{2}))?")
 REL_RE = re.compile(r"(今天|明天|后天|大后天|下周([一二三四五六日天]))\s*(上午|下午|中午|晚上)?")
+
+# 「月底前」「年底前」「下月初」这类相对时间：原来的规则完全不认，
+# 只有模型层能补。模型不可用（没网、额度用尽）时时间节点就整条丢了，
+# 所以下沉到规则层，保证离线也能落日历。
+REL_MONTH_RULES = (
+    (re.compile(r"(?:下|下个)\s*月\s*(?:底|末)"), "next_month_end"),
+    (re.compile(r"(?:下|下个)\s*月\s*初"), "next_month_start"),
+    (re.compile(r"(?:\d{1,2})\s*月\s*(?:底|末)"), "that_month_end"),
+    (re.compile(r"(?:这个|本|当)?\s*月\s*(?:底|末)"), "month_end"),
+    (re.compile(r"本月"), "month_end"),
+    (re.compile(r"明年初"), "next_year_start"),
+    (re.compile(r"(?:今年)?年底|年末"), "year_end"),
+)
+
+
+def _month_last(year: int, month: int) -> str:
+    return f"{year:04d}-{month:02d}-{calendar.monthrange(year, month)[1]:02d}"
+
+
+def _relative_month_dates(norm_text: str, today) -> list[dict]:
+    """把「月底/下月初/年底/明年初」换算成具体日期，并带上原文位置。"""
+    out: list[dict] = []
+    taken: list[tuple[int, int]] = []
+    for pattern, how in REL_MONTH_RULES:
+        for m in pattern.finditer(norm_text):
+            if any(a <= m.start() < b for a, b in taken):
+                continue
+            taken.append((m.start(), m.end()))
+            if how == "month_end":
+                day = _month_last(today.year, today.month)
+            elif how == "next_month_end":
+                y, mo = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+                day = _month_last(y, mo)
+            elif how == "next_month_start":
+                y, mo = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+                day = f"{y:04d}-{mo:02d}-01"
+            elif how == "that_month_end":
+                num = int(re.match(r"(\d{1,2})", m.group(0)).group(1))
+                if not 1 <= num <= 12:
+                    continue
+                year = today.year + 1 if num < today.month else today.year
+                day = _month_last(year, num)
+            elif how == "year_end":
+                day = f"{today.year:04d}-12-31"
+            else:  # next_year_start
+                day = f"{today.year + 1:04d}-02-01"
+            clause, pos = _clause(norm_text, m.start(), m.end())
+            kind = _kind_of(clause, pos)
+            if kind == "other":
+                # 口述常把时间放句首：「这个月底前，X 要采购 Y」，
+                # 日期自成一小句，关键词全在逗号后面，要往后看一段。
+                kind = _kind_of(norm_text[m.end():m.end() + 40], 0)
+            if kind == "other" and re.search(r"回访|随访|拜访|联系", clause):
+                kind = "visit_followup"
+            out.append({
+                "kind": kind,
+                "rawPhrase": m.group(0).strip(),
+                "localDay": day,
+                "period": "day",
+                "dueAt": None,
+                "span": (m.start(), m.end()),
+            })
+    return out
 
 
 def parse_dates(norm_text: str, now: datetime) -> list[dict]:
@@ -254,6 +320,7 @@ def parse_dates(norm_text: str, now: datetime) -> list[dict]:
             "dueAt": None,
             "span": (m.start(), m.end()),
         })
+    out.extend(_relative_month_dates(norm_text, today))
     # 去重（同 kind + 同 phrase）
     seen = set()
     uniq = []
@@ -279,6 +346,14 @@ TITLE_RE = re.compile(r"(?:项目名称|项目|标的名称)\s*[:：]\s*([^\n。
 
 
 NAME_HINT = re.compile(r"(项目|采购|工程|建设|平台|系统|服务|改造|设备|运维|集成)")
+
+
+_CN_PUNCT = str.maketrans({",": "，", ";": "；", ":": "：", "!": "！", "?": "？"})
+
+
+def _tidy_title(s: str) -> str:
+    """归一化会把中文标点变半角，标题是给人看的，转回中文标点。"""
+    return s.translate(_CN_PUNCT) if re.search(r"[\u4e00-\u9fff]", s) else s
 
 
 def _guess_title(text: str) -> str:
@@ -310,7 +385,7 @@ def extract(norm_text: str, now: datetime, *, mode: str = "lead") -> tuple[dict,
 
     tm = TITLE_RE.search(norm_text)
     if tm:
-        fields["title"] = tm.group(1).strip()[:200]
+        fields["title"] = _tidy_title(tm.group(1).strip())[:200]
         ev.append(evidence("title", norm_text, norm_text, tm.start(1), tm.end(1)))
     elif mode in ("lead", "progress"):
         head = re.split(r"[。;；\n]", norm_text.strip(), maxsplit=1)[0]
@@ -318,7 +393,7 @@ def extract(norm_text: str, now: datetime, *, mode: str = "lead") -> tuple[dict,
             fields["title"] = "待核实链接"
             issues.append("LINK_UNVERIFIED")
         else:
-            fields["title"] = _guess_title(norm_text)
+            fields["title"] = _tidy_title(_guess_title(norm_text))
 
     am = LABEL_RE.search(norm_text)
     org = am.group(2) if am else None
@@ -382,7 +457,9 @@ def extract(norm_text: str, now: datetime, *, mode: str = "lead") -> tuple[dict,
         fields["followup"] = followup
     if len(milestones) > 1 and len({m["kind"] for m in milestones}) < len(milestones):
         pass
-    if dates and not any(m["kind"] in ("submit", "deposit") for m in milestones):
+    # 只有「真的说了两三个日期、又没说是哪个截止」才需要人确认；
+    # 原来只要不含提交/保证金类日期就打，单个日期也误报成「多个日期」。
+    if len(milestones) > 1 and not any(m["kind"] in ("submit", "deposit") for m in milestones):
         issues.append("MULTIPLE_DATES")
     if not milestones:
         issues.append("NO_DATE")

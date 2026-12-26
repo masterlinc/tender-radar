@@ -153,19 +153,21 @@ class Db:
     def bootstrap(self) -> None:
         conn = self.connect()
         try:
-            ver = conn.execute("PRAGMA user_version").fetchone()[0]
-            if ver >= SCHEMA_VERSION:
-                return
-            if ver == 0:
-                sql = self.schema_path.read_text(encoding="utf-8")
-                sql = re.sub(r"^\s*PRAGMA\s+foreign_keys.*?;", "", sql, flags=re.I | re.M)
-                conn.executescript(sql)
-            else:
-                # v1 → v2：R1.1 授权表与旧角色映射，只做加法，可在线上库直接跑
-                from . import migrate
+            from . import migrate
 
-                migrate.upgrade(conn, self.settings)
-            conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+            ver = conn.execute("PRAGMA user_version").fetchone()[0]
+            if ver < SCHEMA_VERSION:
+                if ver == 0:
+                    sql = self.schema_path.read_text(encoding="utf-8")
+                    sql = re.sub(r"^\s*PRAGMA\s+foreign_keys.*?;", "", sql, flags=re.I | re.M)
+                    conn.executescript(sql)
+                else:
+                    # v1 → v2：R1.1 授权表与旧角色映射，只做加法，可在线上库直接跑
+                    migrate.upgrade(conn, self.settings)
+                conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+            # 版本号不变也可能需要修补：SQLite 改不了 CHECK，只能重建表。
+            # 幂等，一次 SELECT 就返回，不影响启动。
+            migrate._milestone_kind(conn)
         finally:
             conn.close()
 

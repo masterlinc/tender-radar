@@ -9,6 +9,8 @@ from flask import Blueprint, g, jsonify, request
 from . import ai_extract, asr, core, rules
 from .app import (body, dept_of, idem_key, if_match, require_auth, text_field)
 from .api_projects import load_project, milestone_out, project_out
+import re
+
 from .core import ApiError
 
 bp = Blueprint("capture_v1", __name__)
@@ -391,8 +393,16 @@ def commit_capture(cid: str):
         # 3. 项目
         created_project = False
         if mode == "lead":
+            # 护栏：语音没听清、只有口水话时不能存成一条垃圾线索
+            _title = (fields.get("title") or "").strip()
+            _substance = (fields.get("amountFen") or fields.get("milestones") or fields.get("accountName")
+                          or fields.get("contactName") or fields.get("requirements"))
+            _filler = re.sub(r"[嗯额啊哦呃唔那个就是这样的然后嘛呢吧\W_]+", "", _title)
+            if len(_filler) < 4 and not _substance:
+                raise ApiError(422, "NEED_DETAIL", "这段没听清具体内容，请补充单位或事由再说一遍",
+                               field="rawText")
             project_id = core.new_id("pj")
-            title = (fields.get("title") or "待补标题")[:200]
+            title = (_title or "待补标题")[:200]
             conn.execute(
                 "INSERT INTO project(id,dept_id,owner_id,account_id,title,buyer_raw,lot,code,region,amount_fen,"
                 "amount_raw,requirements,origin,kind,state,verification,source_url,dedupe_key,created_at,updated_at,version)"

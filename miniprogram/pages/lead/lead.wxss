@@ -5,3 +5,8 @@
 .node-left.done { color: #94a3b8; text-decoration: line-through; }
 .node-mid { width: 160rpx; text-align: center; color: #2563eb; font-size: 26rpx; }
 .node-right { width: 120rpx; text-align: right; color: #64748b; font-size: 24rpx; }
+
+.act { padding: 16rpx 0; border-bottom: 1rpx solid #eef2f7; }
+.act:last-child { border-bottom: none; }
+.act-body { font-size: 28rpx; line-height: 1.6; color: #1e293b; }
+.small { font-size: 24rpx; margin-top: 6rpx; }

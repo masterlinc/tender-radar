@@ -4,7 +4,7 @@ const STATE = {
   open: '跟进中', assessing: '评估中', registered: '已报名', submitted: '已递交',
   won: '中标', lost: '未中', result: '结果', intel: '信息'
 }
-const KIND = { document: '获取文件', signup: '报名', visit: '踏勘', deposit: '保证金', submit: '递交', other: '其他' }
+const KIND = { document: '获取文件', signup: '报名', visit: '踏勘', deposit: '保证金', submit: '递交', need: '需求时间', other: '其他' }
 
 function money(fen) {
   if (!fen && fen !== 0) return ''
@@ -21,7 +21,7 @@ function day(iso) {
 }
 
 Page({
-  data: { loading: true, error: '', p: {}, milestones: [], amount: '', nextLabel: '' },
+  data: { loading: true, error: '', p: {}, milestones: [], activities: [], amount: '', nextLabel: '' },
 
   onLoad(query) {
     this.id = query.id
@@ -43,6 +43,10 @@ Page({
         loading: false,
         p: Object.assign({}, p, { stateText: STATE[p.state] || p.state }),
         amount: money(p.amountFen),
+        activities: (p.activities || []).map((a) => ({
+          id: a.id, body: a.body, actor: a.actor || '',
+          when: (a.at || '').slice(5, 16).replace('T', ' ')
+        })),
         milestones: (p.milestones || []).map((m) => ({
           id: m.id, label: KIND[m.kind] || m.label || m.kind,
           when: day(m.dueAt) || '待定',
