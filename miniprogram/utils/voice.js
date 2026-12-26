@@ -8,11 +8,17 @@
  */
 const config = require('../config')
 
+// 个人主体小程序在后台插件市场搜不到「微信同声传译」（按 AppID 也搜不到），
+// 因此这里默认关闭插件调用：连 requirePlugin 都不执行，避免未在 app.json 声明插件时编译报错。
+// 如果以后后台能成功添加插件：把下面改成 true，并在 app.json 补 "plugins" 段（片段见 README）。
+const ENABLE_PLUGIN = false
+
 let plugin = null
 let manager = null
 let tried = false
 
 function available() {
+  if (!ENABLE_PLUGIN) return false
   if (tried) return !!plugin
   tried = true
   try {

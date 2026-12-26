@@ -7,18 +7,20 @@
 
   <view class="mic-area">
     <view class="mic {{recording ? 'on' : ''}}" bindtap="toggleVoice">
-      <text class="mic-icon">{{recording ? '■' : '🎤'}}</text>
+      <text class="mic-icon">{{recording ? '■' : (voiceOk ? '🎤' : '⌨️')}}</text>
     </view>
     <view class="mic-tip">
       <block wx:if="{{recording}}">正在听… 说完点一下结束</block>
       <block wx:elif="{{voiceOk}}">点一下开始说，再点结束</block>
-      <block wx:else>语音插件未启用，直接打字即可</block>
+      <block wx:else>点一下，用键盘的麦克风说</block>
     </view>
   </view>
 
+  <view wx:if="{{voiceHint}}" class="partial">{{voiceHint}}</view>
+
   <view wx:if="{{partial}}" class="partial">{{partial}}</view>
 
-  <textarea class="input-area" placeholder="例如：曲靖职院要采购实训设备，预算 88 万，12月20日报名，12月28日递交标书，联系人张主任 138xxxx1234"
+  <textarea class="input-area" focus="{{inputFocus}}" bindblur="onBlur" placeholder="例如：曲靖职院要采购实训设备，预算 88 万，12月20日报名，12月28日递交标书，联系人张主任 138xxxx1234"
             value="{{text}}" bindinput="onText" auto-height maxlength="2000"></textarea>
 
   <view wx:if="{{error}}" class="err">{{error}}</view>

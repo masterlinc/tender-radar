@@ -1,4 +1,4 @@
-const config = require('./config')
+const config = require('../config')
 const KEY = 'radar_token'
 const SESSION = 'radar_session'
 const DEPT = 'radar_dept'

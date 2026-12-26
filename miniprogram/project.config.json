@@ -2,8 +2,8 @@
   "description": "标讯雷达 · 销售移动端（存线索）",
   "miniprogramRoot": "./",
   "compileType": "miniprogram",
-  "appid": "touristappid",
-  "projectname": "tender-radar-mini",
+  "appid": "wx41a4adb3ba234c65",
+  "projectname": "shangji-suji",
   "libVersion": "3.5.0",
   "setting": {
     "urlCheck": false,

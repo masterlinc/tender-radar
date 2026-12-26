@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from flask import Blueprint, g, jsonify, request
 
-from . import core, rules
+from . import ai_extract, core, rules
 from .app import (body, dept_of, idem_key, if_match, require_auth, text_field)
 from .api_projects import load_project, milestone_out, project_out
 from .core import ApiError
@@ -178,6 +178,9 @@ def parse_capture():
                 raise core.not_found("客户")
         norm, _mapping = rules.normalize(raw)
         fields, ev, issues = rules.extract(norm, g.now, mode=mode)
+        # DeepSeek 语义补全：只补规则没拿到的字段，日期金额仍以规则为准；
+        # 未配置 Key 或模型异常时静默降级，不影响录入。
+        fields, issues, _ai_used = ai_extract.enrich(norm, mode, fields, issues, g.now)
         if mode == "account":
             fields.pop("milestones", None)
             fields.pop("title", None)

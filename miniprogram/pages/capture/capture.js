@@ -42,6 +42,8 @@ Page({
     partial: '',
     busy: false,
     voiceOk: true,
+    inputFocus: false,
+    voiceHint: '',
     error: '',
     draft: null,
     edit: {},
@@ -62,10 +64,26 @@ Page({
   },
 
   onText(e) {
-    this.setData({ text: e.detail.value })
+    this.setData({ text: e.detail.value, voiceHint: '' })
+  },
+
+  onBlur() {
+    this.setData({ inputFocus: false })
   },
 
   toggleVoice() {
+    if (!this.data.voiceOk) {
+      // 插件不可用时，退化为「唤起键盘 + 输入法语音」
+      const self = this
+      this.setData({ inputFocus: false })
+      setTimeout(function () {
+        self.setData({
+          inputFocus: true,
+          voiceHint: '键盘弹出后，点输入法右下角的麦克风说话，说完文字会自动上屏'
+        })
+      }, 80)
+      return
+    }
     if (this.data.recording) {
       voice.stop()
       this.setData({ recording: false })
