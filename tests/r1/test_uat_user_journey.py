@@ -435,3 +435,61 @@ def test_u27_write_endpoints_need_login(uat):
                          ("GET", "/api/v1/projects/pj_x"), ("POST", "/api/v1/transcriptions")):
         r = anon.open(path, method=method, json={}, headers={"Idempotency-Key": "k-anon"})
         assert r.status_code == 401, (path, r.status_code)
+
+
+def test_u28_weekly_accepts_any_day(uat):
+    """U28 周报传了周日（电脑端默认值算错就会这样）：自动归一到那一周的周一，不报技术错误。"""
+    c = uat.wx("admin", ADMIN_PW)
+    r = uat.call(c, "GET", f"/api/v1/weekly?deptId={uat.dept}&week=2026-12-20")
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["week"] == "2026-12-14"
+    bad = uat.call(c, "GET", f"/api/v1/weekly?deptId={uat.dept}&week=周末")
+    assert bad.status_code == 422
+
+
+def test_u29_voice_visit_node(uat):
+    """U29 语音转写稿「下周三去普洱学院，聊机房空调」：节点认成拜访、日期是下周三，不是「其他」。"""
+    c = uat.wx("manager", MANAGER_PW)
+    d = uat.capture(c, "下周三去普洱学院，聊机房空调，预算36万。联系人，李老师。")
+    ms = d["fields"]["milestones"]
+    assert ms, d["fields"]
+    kinds = [m["kind"] for m in ms]
+    assert "visit" in kinds, kinds
+    import datetime
+    for m in ms:
+        if m["kind"] == "visit" and m.get("dateDay"):
+            day = datetime.date.fromisoformat(m["dateDay"])
+            assert day.weekday() == 2, m          # 周三
+            assert day > datetime.date.today(), m  # 未来的下周三
+    r = uat.commit(c, d)
+    assert r.status_code == 200, r.get_json()
+
+
+def test_u30_weekly_export_headers(uat):
+    """U30 电脑端「导出 Markdown」：能下载、类型正确、中文文件名不乱码。"""
+    c = uat.wx("admin", ADMIN_PW)
+    r = uat.call(c, "GET", f"/api/v1/weekly/export?deptId={uat.dept}&week=2026-12-21")
+    assert r.status_code == 200
+    ct = r.headers.get("Content-Type", "")
+    assert ct.count("charset") <= 1, ct
+    assert ct.startswith("text/markdown"), ct
+    cd = r.headers.get("Content-Disposition", "")
+    assert "filename*=UTF-8''" in cd, cd
+    assert r.data.decode("utf-8").startswith("# "), r.data[:40]
+
+
+def test_u31_spoken_prefix_cleaned(uat):
+    """U31 口述开头带闲话（刚才/我们这边/对了）：客户名和标题都不许带这些话壳。"""
+    c = uat.wx("manager", MANAGER_PW)
+    cases = [
+        ("刚才保山学院李老师打电话，说机房空调坏了，1月5号前要换两台，预算36万", "保山学院"),
+        ("我们这边普洱学院下周想看看智慧教室方案", "普洱学院"),
+        ("对了，昭通学院那个智慧教室项目12月30日要递交", "昭通学院"),
+    ]
+    for raw, org in cases:
+        d = uat.capture(c, raw)
+        f = d["fields"]
+        assert f.get("accountName") == org, (raw, f.get("accountName"))
+        title = f.get("title") or ""
+        for junk in ("刚才", "对了", "我们这边", "打电话", "李老师打电话"):
+            assert junk not in title, (raw, title)

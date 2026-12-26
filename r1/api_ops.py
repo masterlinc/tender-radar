@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
+from urllib.parse import quote
+
 from flask import Blueprint, Response, g, jsonify, request
 
 from . import core, policy, rules
@@ -465,6 +467,19 @@ def retry_source():
 # ---------------- F09 周报 ----------------
 
 
+def _norm_week(week: str) -> str:
+    """任意日期归一到所在周的周一。
+
+    前端算默认值时很容易给出周日（比如 2026-12-20），严格报「week 必须是周一」
+    只会让用户点开周报就看到一句技术错误，不如直接归一到那一周。
+    """
+    try:
+        d = date.fromisoformat(week)
+    except ValueError as exc:
+        raise ApiError(422, "FIELD_INVALID", "week 必须是 YYYY-MM-DD", field="week") from exc
+    return (d - timedelta(days=d.weekday())).isoformat()
+
+
 def _week_bounds(week: str) -> tuple[datetime, datetime]:
     try:
         d = date.fromisoformat(week)
@@ -528,7 +543,8 @@ def build_weekly(conn, dept: str, week: str) -> dict:
 @require_auth
 def weekly():
     # 默认取本周周一：直接拿今天会撞「week 必须是周一」，用户点周报就报错
-    week = request.args.get("week") or (date.today() - timedelta(days=date.today().weekday())).isoformat()
+    week = _norm_week(request.args.get("week")
+                      or (date.today() - timedelta(days=date.today().weekday())).isoformat())
     with g.db.read() as conn:
         dept = dept_of(conn, request.args.get("deptId"))
         data = build_weekly(conn, dept, week)
@@ -543,7 +559,8 @@ def weekly():
 @require_auth
 def export_weekly():
     # 默认取本周周一：直接拿今天会撞「week 必须是周一」，用户点周报就报错
-    week = request.args.get("week") or (date.today() - timedelta(days=date.today().weekday())).isoformat()
+    week = _norm_week(request.args.get("week")
+                      or (date.today() - timedelta(days=date.today().weekday())).isoformat())
     proj, _depts = policy.weekly_projection(g.db.connect(), g.member)
     # 经营查看只有脱敏汇总（M04：禁止导出）；导出要部门主管或账号管理
     if proj == "mine" or (proj == "company" and not g.policy["can"]["adminAll"] and not g.policy["depts"]):
@@ -564,8 +581,11 @@ def export_weekly():
         core.write_audit(conn, g.settings, actor=g.member["id"], dept=dept, action="exportWeekly",
                          object_id=week, request_id=g.request_id, result="ok")
     filename = f"{dept_row['name']}-{week}-r{data['rev']}.md"
-    return Response("\n".join(lines), mimetype="text/markdown; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    ascii_name = f"weekly-{week}-r{data['rev']}.md"
+    return Response("\n".join(lines), content_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition":
+                             f"attachment; filename=\"{ascii_name}\"; "
+                             f"filename*=UTF-8''{quote(filename)}"})
 
 
 # ---------------- F10 审计与失败队列 ----------------

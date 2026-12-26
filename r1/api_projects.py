@@ -283,7 +283,7 @@ def today():
 
 def label_of(kind: str) -> str:
     return {"document": "获取文件", "signup": "报名", "visit": "踏勘", "deposit": "保证金",
-            "submit": "递交", "need": "需求时间", "other": "其他"}.get(kind, kind)
+            "submit": "递交", "need": "需求时间", "visit_followup": "回访", "other": "其他"}.get(kind, kind)
 
 
 # ---------------- 列表 ----------------
@@ -407,6 +407,10 @@ def get_project(pid: str):
             if a:
                 acct = {"id": a["id"], "name": a["name"], "ownerId": a["owner_id"]}
         out["account"] = acct
+        # 负责人只给 id 的话，界面上会直接露出 mb2d5767…，看不出是谁
+        if row["owner_id"]:
+            own = conn.execute("SELECT display FROM member WHERE id=?", (row["owner_id"],)).fetchone()
+            out["ownerName"] = (own["display"] if own else "") or ""
         return jsonify(out)
 
 

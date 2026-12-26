@@ -1,7 +1,7 @@
 const store = require('../../utils/api')
 const app = getApp()
 
-const KIND = { document: '获取文件', signup: '报名', visit: '踏勘', deposit: '保证金', submit: '递交', other: '其他' }
+const KIND = { document: '获取文件', signup: '报名', visit: '踏勘', visit_followup: '回访', deposit: '保证金', submit: '递交', need: '需求时间', other: '其他' }
 const STATE = { open: '跟进中', assessing: '评估中', registered: '已报名', submitted: '已递交', won: '中标', lost: '未中', result: '结果' }
 
 function money(fen) {

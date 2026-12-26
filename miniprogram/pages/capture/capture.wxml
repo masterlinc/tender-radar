@@ -1,5 +1,9 @@
 <view class="wrap">
 
+  <view wx:if="{{projectTitle}}" class="ctx">
+    正在给「{{projectTitle}}」记进展
+  </view>
+
   <view class="chips">
     <view wx:for="{{modes}}" wx:key="k" class="chip {{mode === item.k ? 'on' : ''}}"
           data-k="{{item.k}}" bindtap="pickMode">{{item.t}}</view>
@@ -61,6 +65,18 @@
         <view class="label">采购单位</view>
         <input class="val" value="{{edit.accountName}}" data-field="accountName" bindinput="onField" placeholder="没识别到就补一下" />
       </view>
+      <view wx:if="{{acct}}" class="acct-on">
+        已关联客户「{{acct.name}}」<text class="acct-swap" bindtap="clearAccount">不对？换一个</text>
+      </view>
+      <view wx:if="{{acctCands.length}}" class="acct">
+        <view class="label">这家客户可能已经在系统里，点一下确认</view>
+        <view wx:for="{{acctCands}}" wx:key="id" class="acct-item" data-i="{{index}}" bindtap="pickAccount">
+          关联「{{item.name}}」
+        </view>
+        <view class="acct-item ghost" bindtap="asNewAccount">就当新客户建一个</view>
+        <view class="acct-item ghost" bindtap="skipAccount">先不挂客户，只存线索</view>
+      </view>
+
       <view class="field">
         <view class="label">预算（元）</view>
         <input class="val" type="digit" value="{{edit.amountYuan}}" data-field="amountYuan" bindinput="onField" placeholder="如 880000" />

@@ -1,3 +1,5 @@
+.ctx { margin: 16rpx 24rpx 0; padding: 16rpx 20rpx; border-radius: 12rpx;
+  background: #eef6ff; color: #1d4ed8; font-size: 26rpx; }
 .mic-area { text-align: center; padding: 20rpx 0 8rpx; }
 .mic {
   width: 200rpx; height: 200rpx; border-radius: 50%;
@@ -67,3 +69,30 @@
 .save { margin-top: 20rpx; }
 
 .busy-tip { margin-top: 12rpx; text-align: center; }
+
+/* 客户重名时的确认区：必须显眼，否则用户看不懂为什么保存不了 */
+.acct-on {
+  margin: 10px 0 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #eef7ee;
+  color: #1f6b2f;
+  font-size: 13px;
+}
+.acct { margin: 10px 0 2px; }
+.acct .label { color: #8a5a00; }
+.acct-item {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff4e5;
+  border: 1px solid #ffd591;
+  font-size: 14px;
+}
+.acct-item.ghost {
+  background: #fff;
+  border: 1px dashed #d9d9d9;
+  color: #666;
+}
+
+.acct-swap { margin-left: 8px; color: #1a73e8; text-decoration: underline; }

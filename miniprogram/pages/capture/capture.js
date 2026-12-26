@@ -10,8 +10,8 @@ const MODES = [
 ]
 
 const KIND = {
-  document: '获取文件', signup: '报名', visit: '踏勘', deposit: '保证金',
-  submit: '递交', other: '其他'
+  document: '获取文件', signup: '报名', visit: '踏勘', visit_followup: '回访', deposit: '保证金',
+  submit: '递交', need: '需求时间', other: '其他'
 }
 
 const ISSUE = {
@@ -52,17 +52,29 @@ Page({
     inputFocus: false,
     voiceHint: '',
     error: '',
+    projectTitle: '',
     draft: null,
     edit: {},
     milestones: [],
     issueList: [],
     dup: null,
+    acct: null,        // 已确认关联的客户
+    acctCands: [],     // 和已录客户重名/相近的候选，让用户点一下
+    acctNew: false,    // 明确当新客户建
+    acctSkip: false,   // 明确不挂客户
     savedFalse: true
   },
 
   onLoad(query) {
     this.projectId = (query && query.projectId) || ''
-    if (this.projectId) this.setData({ mode: 'progress' })
+    if (this.projectId) {
+      // 从详情点「记进展」进来，得让人看见是在给哪条线索补
+      this.setData({ mode: 'progress' })
+      const self = this
+      store.api.project(this.projectId).then(function (p) {
+        self.setData({ projectTitle: (p && p.title) || '' })
+      }).catch(function () { /* 拿不到标题不影响记进展 */ })
+    }
     // 声纹波形：24 根柱子，每根延迟/周期不同才像真波形
     const bars = []
     for (let i = 0; i < 24; i++) bars.push(i)
@@ -177,7 +189,21 @@ Page({
         }))
         const issueList = (res.issues || []).map((c) => ISSUE[c] || c)
         const dup = (res.projectCandidates || [])[0] || null
-        self.setData({ busy: false, draft: res, edit: edit, milestones: milestones, issueList: issueList, dup: dup })
+
+        // 客户重名：系统里已经有这家就必须让用户点一下，否则保存时后端会 409
+        // 「存在相近客户」——用户看到的就是「点了没反应」。
+        const acctName = String(edit.accountName || '').trim()
+        const cands = (res.accountCandidates || []).slice(0, 3)
+        const same = cands.filter((c) => String((c && c.name) || '').trim() === acctName)
+        // 只有一个候选（重名或写法不同）就先替用户挂上，省一次点按；多个才让他选
+        const picked = same.length === 1 ? same[0] : (cands.length === 1 ? cands[0] : null)
+        self.setData({
+          busy: false, draft: res, edit: edit, milestones: milestones,
+          issueList: issueList, dup: dup,
+          acct: picked,
+          acctCands: picked ? [] : cands,
+          acctNew: false, acctSkip: false
+        })
       })
       .catch((err) => self.setData({ busy: false, error: err.message || '识别失败' }))
   },
@@ -186,7 +212,36 @@ Page({
     const key = e.currentTarget.dataset.field
     const edit = Object.assign({}, this.data.edit)
     edit[key] = e.detail.value
-    this.setData({ edit: edit })
+    const patch = { edit: edit }
+    if (key === 'accountName') {
+      // 名字改了，之前选的关联可能就不对了，重新按新名字匹配一次
+      const name = String(e.detail.value || '').trim()
+      const cands = this.data.acctCands || []
+      const same = cands.filter((c) => String((c && c.name) || '').trim() === name)
+      patch.acct = same.length === 1 ? same[0] : null
+      patch.acctNew = false
+      patch.acctSkip = false
+    }
+    this.setData(patch)
+  },
+
+  pickAccount(e) {
+    const c = (this.data.acctCands || [])[Number(e.currentTarget.dataset.i)]
+    if (!c) return
+    this.setData({ acct: c, acctCands: [], acctNew: false, acctSkip: false, error: '' })
+  },
+
+  clearAccount() {
+    const a = this.data.acct
+    this.setData({ acct: null, acctCands: a ? [a] : [], acctNew: false, acctSkip: false })
+  },
+
+  asNewAccount() {
+    this.setData({ acct: null, acctCands: [], acctNew: true, acctSkip: false, error: '' })
+  },
+
+  skipAccount() {
+    this.setData({ acct: null, acctCands: [], acctNew: false, acctSkip: true, error: '' })
   },
 
   _body() {
@@ -198,7 +253,12 @@ Page({
     if (e.phone) fields.phone = e.phone
     const yuan = Number(e.amountYuan)
     if (e.amountYuan && !isNaN(yuan) && yuan > 0) fields.amountFen = Math.round(yuan * 100)
-    return { fields: fields }
+    const body = { fields: fields }
+    const d = this.data
+    if (d.acct && d.acct.id) { body.accountId = d.acct.id; body.accountAction = 'link' }
+    else if (d.acctNew) body.accountAction = 'create'
+    else if (d.acctSkip) body.accountAction = 'skip'
+    return body
   },
 
   // 静默认领：失败了不影响保存结果，只是项目仍留在公共池
@@ -211,6 +271,10 @@ Page({
   save() {
     const d = this.data.draft
     if (!d) return
+    if ((this.data.acctCands || []).length) {
+      this.setData({ error: '这家客户系统里已经有：先点「关联它」，或者点「当新客户」' })
+      return
+    }
     const self = this
     this.setData({ busy: true, error: '' })
     store.api.commit(d.id, d.version, this._body())
@@ -232,6 +296,9 @@ Page({
       .catch((err) => {
         const msg = err.message || '保存失败'
         self.setData({ busy: false, error: msg })
+        if (err.code === 'AMBIGUOUS_ACCOUNT') {
+          self.setData({ error: '这家客户系统里已经有：换个更准的名字，或重新识别后点「关联它」' })
+        }
         if (err.code === 'NEED_DETAIL') {
           wx.showModal({ title: '还差一句', content: msg, showCancel: false, confirmText: '我再说一遍' })
         }

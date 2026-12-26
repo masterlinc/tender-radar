@@ -62,6 +62,8 @@
   .inline { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .grow { flex:1; }
   .score { font-size:22px; font-weight:700; color:var(--brand); }
+.acts { list-style:none; padding:0; margin:0; }
+.acts li { padding:10px 0; border-bottom:1px solid #e5e7eb; font-size:14px; }
 </style>
 </head>
 <body>
@@ -230,6 +232,11 @@ const wan = (v) => v == null ? "预算待核实" : (v/1000000).toFixed(v % 10000
 const STATE = {open:"待处理", assessing:"研判中", registered:"已报名", submitted:"已递交", won:"中标", lost:"未中", dropped:"已放弃", cancelled:"已撤销"};
 const KIND = {lead:"线索", tender:"投标机会", result:"结果", intel:"情报"};
 const MODE = {day:"上午", am:"上午", pm:"下午", exact:"约定时刻"};
+// 周报里的「本周做了什么」原本直接吐事件英文名（claimed），中文界面看着像日志
+const EVENT = {claimed:"认领", assigned:"指派", edited:"改信息", created:"新建",
+               state_changed:"状态变更", confirmed:"确认节点", completed:"完成节点"};
+const evt = (s) => String(s || "").split("；").filter(Boolean)
+  .map(x => EVENT[x] || x).join("；");
 const DECISION = {verify_source:"先核来源", verify_condition:"补资格条件", hold:"先停一下",
                   prioritize:"可以优先投入", insufficient:"资料不足", reference:"仅作参考", closed:"已结束"};
 
@@ -313,9 +320,15 @@ function switchView(v) {
   if (v === "team") loadTeam();
 }
 
+function ymd(x) {
+  // 不能用 toISOString：北京时间 0–8 点会回退成前一天，周报默认值就变成上周日
+  const p = (n) => String(n).padStart(2, "0");
+  return x.getFullYear() + "-" + p(x.getMonth() + 1) + "-" + p(x.getDate());
+}
+
 function monday(d) {
   const x = new Date(d); const off = (x.getDay() + 6) % 7; x.setDate(x.getDate() - off);
-  return x.toISOString().slice(0, 10);
+  return ymd(x);
 }
 
 async function login() {
@@ -418,13 +431,27 @@ async function openProject(id) {
         <dt>预算</dt><dd>${wan(p.amountFen)}${p.amountRaw ? "（原文：" + esc(p.amountRaw) + "）" : ""}</dd>
         <dt>状态</dt><dd>${STATE[p.state] || p.state} · ${KIND[p.kind] || p.kind}</dd>
         <dt>来源</dt><dd>${p.verification === "checked" ? "已核实" : "待核实"}${p.sourceUrl ? ` · <a href="${esc(p.sourceUrl)}" target="_blank" rel="noreferrer">原文</a>` : ""}</dd>
-        <dt>负责人</dt><dd>${p.ownerId ? esc(p.ownerId) : "未认领"}</dd>
+        <dt>负责人</dt><dd>${p.ownerName ? esc(p.ownerName) : (p.ownerId ? "已认领" : "未认领")}</dd>
       </dl>
       <h2 style="margin-top:18px">研判结论</h2>
       ${a ? `<div class="row spread"><span class="score">${DECISION[a.decision] || a.decision}</span><span class="muted">${esc(a.reason)}</span></div>
              <p>${esc(a.nextStep)}</p>` : '<p class="muted">暂无</p>'}
       <h2 style="margin-top:18px">节点</h2>
       <table><thead><tr><th>节点</th><th>时间</th><th>状态</th></tr></thead><tbody>${nodes || '<tr><td colspan="3" class="muted">还没有节点</td></tr>'}</tbody></table>
+      <h2 style="margin-top:18px">进展记录</h2>
+      <ul class="acts">${(p.activities || []).map(a => `
+        <li><div>${esc(a.body)}</div><div class="muted">${esc(a.actor || "")} · ${a.at ? new Date(a.at).toLocaleString("zh-CN") : ""}</div></li>`).join("")
+        || '<li class="muted">还没有进展，记一条吧</li>'}</ul>
+      <div id="prog-box" hidden style="margin-top:10px">
+        <textarea id="prog-text" rows="2" placeholder="这次进展：谁、说了什么、下一步" style="width:100%"></textarea>
+        <div class="inline" style="margin-top:8px">
+          <button id="prog-save">保存进展</button>
+          <button class="ghost" id="prog-cancel">取消</button>
+        </div>
+      </div>
+      <div class="inline" style="margin-top:10px">
+        <button class="ghost" id="act-progress">记一条进展</button>
+      </div>
       <div class="inline" style="margin-top:14px">
         <button class="ghost" id="act-verify">来源已核实</button>
         <button class="ghost" id="act-register">已报名</button>
@@ -450,6 +477,23 @@ async function openProject(id) {
     $("act-submit").onclick = () => transition("submitted", {proof:"递交回执"});
     $("act-won").onclick = () => { const v = prompt("中标金额（元）"); transition("won", {proof:"中标公告", wonFen: v ? Math.round(Number(v) * 100) : null}); };
     $("act-lost").onclick = () => transition("lost", {proof:"结果公告"});
+    $("act-progress").onclick = () => {
+      $("prog-box").hidden = false;
+      $("prog-text").focus();
+    };
+    $("prog-cancel").onclick = () => { $("prog-box").hidden = true; $("prog-text").value = ""; };
+    $("prog-save").onclick = async () => {
+      const said = $("prog-text").value.trim();
+      if (!said) return toast("先写一句进展");
+      $("prog-save").disabled = true;
+      try {
+        const d = await api("POST", "/captures", {mode:"progress", rawText:said, projectId:id, deptId:p.deptId});
+        await api("POST", `/captures/${d.id}/commit`, {}, {version:d.version});
+        toast("进展已记下");
+        openProject(id);
+      } catch (e) { toast(e.message); }
+      finally { $("prog-save").disabled = false; }
+    };
   } catch (e) { toast(e.message); }
 }
 
@@ -460,7 +504,9 @@ async function parseCapture() {
     const d = await api("POST", "/captures", {deptId:S.dept, mode:$("c-mode").value, rawText:text});
     S.capture = d;
     const f = d.fields || {};
-    const ms = (f.milestones || []).map(m => `<li>${esc(m.rawPhrase)} <span class="tag warn">${esc(m.kind)} 待核实</span></li>`).join("");
+    const KINDW = {document:"获取文件", signup:"报名", visit:"踏勘", visit_followup:"回访",
+                   deposit:"保证金", submit:"递交", need:"需求时间", other:"其他"};
+    const ms = (f.milestones || []).map(m => `<li>${esc(m.rawPhrase)} <span class="tag warn">${esc(KINDW[m.kind] || m.kind)} 待核实</span></li>`).join("");
     $("c-preview-card").hidden = false;
     $("c-preview").innerHTML = `
       <dl class="kv">
@@ -474,6 +520,17 @@ async function parseCapture() {
       ${(d.issues || []).length ? `<p class="muted">需要注意：${d.issues.map(esc).join("、")}</p>` : ""}
       ${(d.accountCandidates || []).length ? `<p class="muted">已有同名客户：${d.accountCandidates.map(c => esc(c.name)).join("、")}。要挂到哪一个？</p>
         <select id="c-link-account">${d.accountCandidates.map(c => `<option value="${esc(c.id)}|${c.version}">${esc(c.name)}${c.discriminator ? "（" + esc(c.discriminator) + "）" : ""}</option>`).join("")}</select>` : ""}`;
+
+    // 只有一个候选就先替用户挂上，省得点「确认保存」时才发现要选客户
+    const cands = d.accountCandidates || [];
+    if (cands.length === 1) {
+      $("c-account-action").value = "link";
+    } else if (cands.length > 1) {
+      $("c-account-action").value = "link";
+      toast("这家客户系统里已有 " + cands.length + " 个相近的，确认下挂到哪一个");
+    } else {
+      $("c-account-action").value = "";
+    }
   } catch (e) { toast(e.message); }
 }
 
@@ -493,6 +550,7 @@ async function commitCapture() {
     const r = await api("POST", `/captures/${S.capture.id}/commit`, payload, {version:S.capture.version});
     toast("已保存" + (r.followupId ? "，回访已排进计划" : ""));
     S.capture = null; $("c-preview-card").hidden = true; $("c-text").value = "";
+    if (r.projectId) { loadProjects(); openProject(r.projectId); }
   } catch (e) { toast(e.message); }
 }
 
@@ -572,7 +630,7 @@ async function loadWeekly() {
         <dt>数据版本</dt><dd>rev ${d.rev}${d.rev ? "（历史快照）" : "（本周实时）"}</dd>
       </dl>
       <table style="margin-top:12px"><thead><tr><th>项目</th><th>状态</th><th>本周</th></tr></thead>
-      <tbody>${(d.items || []).map(i => `<tr><td>${esc(i.title)}</td><td>${STATE[i.state] || i.state}</td><td class="muted">${esc(i.summary || "")}</td></tr>`).join("") || "<tr><td colspan='3' class='muted'>本周没有实质进展</td></tr>"}</tbody></table>`;
+      <tbody>${(d.items || []).map(i => `<tr><td>${esc(i.title)}</td><td>${STATE[i.state] || i.state}</td><td class="muted">${esc(evt(i.summary))}</td></tr>`).join("") || "<tr><td colspan='3' class='muted'>本周没有实质进展</td></tr>"}</tbody></table>`;
   } catch (e) { toast(e.message); }
 }
 
@@ -637,13 +695,21 @@ $("c-mic").onclick = () => { if (voice.on) stopVoice("已停止。"); else start
 $("c-parse").onclick = parseCapture; $("c-commit").onclick = commitCapture; $("c-discard").onclick = discardCapture;
 $("w-load").onclick = loadWeekly;
 $("w-export").onclick = async () => {
-  const w = $("w-week").value;
+  const w = $("w-week").value || S.week;
+  if (!w) return toast("先选一周再导出");
   const res = await fetch(`/api/v1/weekly/export?deptId=${encodeURIComponent(S.dept)}&week=${w}`, {credentials:"same-origin"});
-  if (!res.ok) { toast("导出失败：需要主管或管理员"); return; }
+  if (!res.ok) {
+    let m = "导出失败（需要主管或管理员）";
+    try { const j = await res.json(); if (j && j.message) m = j.message; } catch (e) {}
+    return toast(m);
+  }
   const blob = await res.blob();
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = `周报-${w}.md`; a.click();
-  URL.revokeObjectURL(a.href);
+  const u = URL.createObjectURL(blob);
+  a.href = u; a.download = `周报-${w}.md`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+  toast("已导出 周报-" + w + ".md");
 };
 
 /* ---------- 团队与权限：邀请、职责、申请审批、交接与冻结 ---------- */

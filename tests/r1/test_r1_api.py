@@ -673,7 +673,11 @@ def test_f09_weekly_and_export(env):
     assert r.status_code == 200, r.get_json()
     data = r.get_json()
     assert data["week"] == week and data["effectiveProjects"] >= 0
-    bad = mgr.get(f"/api/v1/weekly?week=2026-12-29&deptId={env.dept}")
+    # 前端常把周日/任意日期当默认值传上来：归一到那一周的周一，不报技术错误
+    off = mgr.get(f"/api/v1/weekly?week=2026-12-29&deptId={env.dept}")
+    assert off.status_code == 200
+    assert off.get_json()["week"] == "2026-12-28"
+    bad = mgr.get(f"/api/v1/weekly?week=不是日期&deptId={env.dept}")
     assert bad.status_code == 422
     exp = mgr.get(f"/api/v1/weekly/export?week={week}&deptId={env.dept}")
     assert exp.status_code == 200
