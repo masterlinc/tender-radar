@@ -64,6 +64,48 @@
   .score { font-size:22px; font-weight:700; color:var(--brand); }
 .acts { list-style:none; padding:0; margin:0; }
 .acts li { padding:10px 0; border-bottom:1px solid #e5e7eb; font-size:14px; }
+
+/* 看板 */
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.stat { background:#fff; border:1px solid #e6e8ec; border-radius:10px; padding:12px 14px; }
+.stat b { display:block; font-size:26px; line-height:1.15; color:#12325c; }
+.stat b small { font-size:13px; font-weight:600; margin-left:2px; }
+.stat span { font-size:12px; color:#7a8496; }
+.stat em { display:block; margin-top:5px; font-size:12px; color:#98a1b0; font-style:normal; }
+.stat.hot b { color:#c2410c; }
+.srow { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; margin-top:10px; }
+.srow span { color:#495062; }
+.srow i { font-style:normal; color:#98a1b0; font-size:12px; margin-left:6px; }
+.meter { height:7px; background:#eef1f5; border-radius:5px; overflow:hidden; margin-top:5px; }
+.meter u { display:block; height:100%; background:#2f6fd0; border-radius:5px; }
+.meter.won u { background:#12805c; }
+.bars { display:flex; align-items:flex-end; gap:5px; height:150px; padding-top:6px; }
+.bars > div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; height:100%; }
+.bars u { display:block; width:100%; background:#7fb0ef; border-radius:3px 3px 0 0; min-height:0; }
+.bars > div.today u { background:#2f6fd0; }
+.bars em { font-size:10px; color:#98a1b0; font-style:normal; }
+.bars b { font-size:11px; color:#495062; font-weight:600; }
+@media (max-width:760px){ .stats { grid-template-columns:repeat(2,1fr); } }
+
+/* 帮助 */
+.step { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid #eef1f5; }
+.step:last-child { border-bottom:0; }
+.step n { flex:0 0 26px; height:26px; border-radius:50%; background:var(--brand); color:#fff;
+          font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center; font-style:normal; }
+.step div { flex:1; }
+.step b { display:block; font-size:15px; margin-bottom:3px; }
+.step p { margin:0; font-size:13px; color:#495062; line-height:1.7; }
+.say { background:#f6f8fb; border-left:3px solid #7fb0ef; padding:9px 12px; border-radius:0 6px 6px 0;
+       font-size:13px; color:#33415c; margin:8px 0 0; line-height:1.7; }
+.hgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.hcard { border:1px solid #e6e8ec; border-radius:10px; padding:12px; }
+.hcard b { display:block; font-size:14px; margin-bottom:4px; }
+.hcard p { margin:0; font-size:13px; color:#495062; line-height:1.7; }
+details.faq { border-bottom:1px solid #eef1f5; padding:10px 0; }
+details.faq:last-child { border-bottom:0; }
+details.faq summary { cursor:pointer; font-size:14px; font-weight:600; color:#233; }
+details.faq p { margin:8px 0 0; font-size:13px; color:#495062; line-height:1.8; }
+@media (max-width:760px){ .hgrid { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -71,10 +113,12 @@
   <h1>标讯雷达</h1>
   <nav id="nav" hidden>
     <button data-view="today" class="on">今天</button>
+    <button data-view="board">看板</button>
     <button data-view="projects">找项目</button>
     <button data-view="capture">存线索</button>
     <button data-view="accounts">客户</button>
     <button data-view="weekly">周报</button>
+    <button data-view="help">帮助</button>
     <button data-view="team" hidden>团队与权限</button>
   </nav>
   <select id="scope-pick" hidden style="max-width:190px" title="当前工作范围"></select>
@@ -100,7 +144,100 @@
     </div>
     <div class="grid cols">
       <div class="card"><h2>健康度</h2><div class="kv" id="health-kv"></div></div>
-      <div class="card"><h2>看板</h2><div class="kv" id="board-kv"></div></div>
+      <div class="card">
+        <div class="row spread"><h2 style="margin:0">看板</h2>
+          <button class="ghost" id="board-go" style="padding:2px 8px;font-size:12px">完整看板</button></div>
+        <div class="kv" id="board-kv"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-board" hidden>
+    <div class="card" style="margin-bottom:12px">
+      <div class="row spread">
+        <h2 style="margin:0">数据看板</h2>
+        <span class="muted" id="b-asof"></span>
+      </div>
+      <div class="muted" id="b-tip" style="margin-top:4px;font-size:13px"></div>
+    </div>
+    <div class="stats" id="b-cards"></div>
+    <div class="grid cols" style="margin-top:12px">
+      <div class="card"><h2>阶段分布（按项目数）</h2><div id="b-states"></div></div>
+      <div class="card"><h2>近 14 天新增线索</h2><div class="bars" id="b-daily"></div></div>
+    </div>
+    <div class="grid cols" style="margin-top:12px">
+      <div class="card"><h2>客户热度前 6</h2><div id="b-top"></div></div>
+      <div class="card"><h2>采集与待办</h2><div class="kv" id="b-health"></div></div>
+    </div>
+  </section>
+
+  <section id="view-help" hidden>
+    <div class="card" style="margin-bottom:12px">
+      <h2 style="margin:0 0 4px">商机速记是什么</h2>
+      <p class="muted" style="font-size:14px;line-height:1.8;margin:0">
+        把电话里、走访时、会上听到的一句话，变成系统里能查、能跟进、能出周报的商机记录。
+        不用记笔记，不用回来补表格——<b>说一句，它替你拆好。</b>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <h2>三步上手</h2>
+      <div class="step"><n>1</n><div>
+        <b>说一句</b>
+        <p>手机上打开「存线索」，按住绿色麦克风，把事说完整——谁、什么事、什么时候、多少钱。</p>
+        <div class="say">“今天保山学院李老师打电话，说机房空调坏了，1月5号前要换两台，预算36万。”</div>
+      </div></div>
+      <div class="step"><n>2</n><div>
+        <b>看一眼</b>
+        <p>系统把这句话拆成客户、金额、时间节点、联系人。哪一项不对，点一下直接改，不用重说。</p>
+      </div></div>
+      <div class="step"><n>3</n><div>
+        <b>存下来</b>
+        <p>点「确认保存」，马上跳到这条商机的详情页。以后谁跟进、跟到哪一步、下次什么时候联系，都记在这里。</p>
+      </div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <h2>电脑端能干什么</h2>
+      <div class="hgrid">
+        <div class="hcard"><b>今天</b><p>每天先做三件事：快到期的节点、该回访的客户、来源变了的项目。</p></div>
+        <div class="hcard"><b>看板</b><p>本周新增、在跟进、逾期节点、中标金额、阶段分布、客户热度，一屏看完。</p></div>
+        <div class="hcard"><b>找项目</b><p>待认领、我跟进的、结果与情报，按截止时间或金额排序，一键认领。</p></div>
+        <div class="hcard"><b>客户</b><p>客户档案、联系人、历史往来，重名会自动提示，不会建重复。</p></div>
+        <div class="hcard"><b>周报</b><p>自动汇总本周跟进、节点、中标，一键导出，直接发给领导。</p></div>
+        <div class="hcard"><b>团队与权限</b><p>谁能看哪个部门、谁负责哪些客户，在这里分配和交接。</p></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <h2>口头表达小抄</h2>
+      <div class="kv" style="grid-template-columns:110px 1fr">
+        <dt>时间</dt><dd>“1月5号前”“下周三”“这个月底前”“年底前”都能听懂</dd>
+        <dt>金额</dt><dd>“36万”“一百二十万”“报36.5”都行，尽量带上单位</dd>
+        <dt>人</dt><dd>“李老师”“采购张主任”，最好带一句单位，便于挂到客户上</dd>
+        <dt>电话</dt><dd>一串 11 位数字会被自动认成联系电话</dd>
+        <dt>事情</dt><dd>说清“要买什么/要做什么”，系统才好判断是商机还是闲聊</dd>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>常见问题</h2>
+      <details class="faq"><summary>提示“存在相近客户，请选择关联、新建或仅存线索”怎么办？</summary>
+        <p>这是防止重复建客户。识别到的客户名和库里已有的太像，你只需选一项：<b>关联它</b>（其实是同一家）、
+        <b>当新客户</b>（确实是两家）、<b>先不挂客户</b>（只是条线索，回头再挂）。唯一匹配时系统已经替你选好，直接保存即可。</p></details>
+      <details class="faq"><summary>为什么项目显示“来源待核实”？</summary>
+        <p>从公开渠道自动采集来的项目，标的是“待核实”——意思是这条是机器抓的，还没人确认过。
+        点开详情点「来源已核实」，这条就能放心往下推进了。</p></details>
+      <details class="faq"><summary>语音点了没反应 / 录完没文字？</summary>
+        <p>先确认微信里允许了麦克风权限；录音时会有红色声纹柱和秒数在跳动，说明正在录。
+        一段最多 60 秒，说长了就分开说两次。上传失败会显示红色重试按钮，点一下重传。</p></details>
+      <details class="faq"><summary>手机上记的，电脑上能看到吗？</summary>
+        <p>能。同一个账号、同一个部门，说的、存的、改的都是同一份数据，手机说完，电脑刷新就能看到。</p></details>
+      <details class="faq"><summary>周报为什么总是周一？</summary>
+        <p>周报按自然周统计，选任何一天都会归到那一周的周一。这样团队口径一致，不会各算各的。</p></details>
+      <details class="faq"><summary>看板上的数字和列表条数对不上？</summary>
+        <p>看板统计的是本部门全部项目（含未认领的），列表默认只显示“待认领”或“我跟进的”。
+        看板顶部会写明统计口径和截止时间。</p></details>
     </div>
   </section>
 
@@ -314,6 +451,7 @@ function switchView(v) {
   document.querySelectorAll("main > section").forEach(s => s.hidden = true);
   $("view-" + v).hidden = false;
   if (v === "today") loadToday();
+  if (v === "board") loadBoard();
   if (v === "projects") loadProjects();
   if (v === "accounts") loadAccounts();
   if (v === "weekly") { if (!$("w-week").value) $("w-week").value = monday(new Date()); loadWeekly(); }
@@ -384,6 +522,67 @@ async function loadToday() {
       <dt>我跟进</dt><dd>${count(mine)}</dd>
       <dt>未读提醒</dt><dd>${d.unread ?? 0}</dd>`;
   } catch (e) { toast(e.message); }
+}
+
+async function loadBoard() {
+  try {
+    const d = await api("GET", `/stats?deptId=${encodeURIComponent(S.dept)}`);
+    const HE = { ok:"全部来源成功", partial:"部分来源失败", failed:"全部失败", stale:"长时间未更新",
+                 running:"正在采集", disabled:"未启用来源" };
+    $("b-asof").textContent = "截止 " + new Date(d.asOf).toLocaleString("zh-CN");
+    $("b-tip").textContent = `口径：本部门全部未归档项目，本周从 ${d.weekStart}（周一）起算；`
+      + `在跟进商机金额合计 ${yi(d.amounts.pipelineFen)}`;
+
+    const c = d.counts;
+    $("b-cards").innerHTML = [
+      ["本周新增线索", c.newThisWeek, "条", "采集 + 手动录入"],
+      ["我在跟进", c.mineOpen, "个", "未结案商机"],
+      ["待认领", c.pool, "个", "没人认领的公开线索"],
+      ["逾期节点", c.overdueNodes, "个", "已过期，需尽快处理", c.overdueNodes > 0],
+      ["本周中标", c.wonThisWeek, "个", c.wonThisWeek ? "中标 " + yi(d.amounts.wonThisWeekFen) : "本周暂无中标", c.wonThisWeek > 0],
+      ["待回访", c.openFollowups, "个", "计划里还没做的"],
+    ].map(([t, v, u, sub, hot]) => `
+      <div class="stat${hot ? " hot" : ""}">
+        <span>${t}</span><b>${v}<small>${u}</small></b><em>${esc(sub)}</em>
+      </div>`).join("");
+
+    const st = d.byState.filter(x => x.count > 0);
+    const maxSt = Math.max(1, ...st.map(x => x.count));
+    $("b-states").innerHTML = st.length ? st.map(x => `
+      <div>
+        <div class="srow"><span>${esc(x.label)}<i>${x.amountFen ? yi(x.amountFen) : ""}</i></span><span>${x.count}</span></div>
+        <div class="meter${x.state === "won" ? " won" : ""}"><u style="width:${Math.max(4, x.count / maxSt * 100)}%"></u></div>
+      </div>`).join("") : `<p class="empty">还没有项目</p>`;
+
+    const maxDay = Math.max(1, ...d.daily.map(x => x.count));
+    const today = ymd(new Date());
+    $("b-daily").innerHTML = d.daily.map((x, i) => `
+      <div class="${x.day === today ? "today" : ""}" title="${x.day}：${x.count} 条">
+        <b>${x.count || ""}</b>
+        <u style="height:${x.count ? Math.max(4, x.count / maxDay * 100) : 0}%"></u>
+        <em>${i % 3 === 0 ? x.day.slice(5) : ""}</em>
+      </div>`).join("");
+
+    $("b-top").innerHTML = d.topAccounts.length ? d.topAccounts.map(a => `
+      <div class="srow"><span>${esc(a.name)}</span>
+        <span>${a.projects} 个${a.wonFen ? " · 中标 " + yi(a.wonFen) : ""}</span></div>`).join("")
+      : `<p class="empty">还没有客户</p>`;
+
+    $("b-health").innerHTML = `
+      <dt>采集状态</dt><dd>${HE[d.health] || d.health}</dd>
+      <dt>上次成功</dt><dd>${d.lastSuccessAt ? new Date(d.lastSuccessAt).toLocaleString("zh-CN") : "—"}</dd>
+      <dt>本周节点</dt><dd>${c.weekNodes} 个（含已逾期）</dd>
+      <dt>提醒</dt><dd>${c.overdueNodes ? `有 ${c.overdueNodes} 个节点已过期` : "没有逾期节点"}</dd>`;
+    if (d.health === "disabled") toast("本部门没有启用采集来源，目前只收手动录入");
+  } catch (e) { toast(e.message); }
+}
+
+function yi(fen) {
+  // fen → 万元是 /1e6（1 万元 = 100 万分），亿元是 /1e10；早先按 /1e8 算会把 4107 万说成 41 亿
+  if (!fen) return "0";
+  const w = fen / 1e6;
+  if (w >= 10000) { const y = w / 10000; return (y % 1 ? y.toFixed(1) : y) + " 亿"; }
+  return (w >= 10 ? Math.round(w) : w.toFixed(1)) + " 万";
 }
 
 async function loadProjects() {
@@ -639,6 +838,7 @@ $("login-pass").onkeydown = (e) => { if (e.key === "Enter") login(); };
 $("logout").onclick = async () => { try { await api("POST", "/session/end", {}); } catch {} showLogin("已退出"); };
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => switchView(b.dataset.view));
 $("p-refresh").onclick = loadProjects; $("p-scope").onchange = loadProjects; $("p-sort").onchange = loadProjects;
+$("board-go").onclick = () => switchView("board");
 $("p-q").onkeydown = (e) => { if (e.key === "Enter") loadProjects(); };
 $("a-refresh").onclick = loadAccounts; $("a-scope").onchange = loadAccounts;
 $("a-q").onkeydown = (e) => { if (e.key === "Enter") loadAccounts(); };

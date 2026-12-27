@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from flask import Blueprint, g, jsonify, request
 
@@ -284,6 +284,98 @@ def today():
 def label_of(kind: str) -> str:
     return {"document": "获取文件", "signup": "报名", "visit": "踏勘", "deposit": "保证金",
             "submit": "递交", "need": "需求时间", "visit_followup": "回访", "other": "其他"}.get(kind, kind)
+
+
+# ---------------- 看板（一次拿齐，别让前端翻十几页拼数据） ----------------
+
+STATE_LABEL = {"open": "跟进中", "assessing": "研判中", "registered": "已报名",
+               "submitted": "已递交", "won": "中标", "lost": "未中",
+               "dropped": "已放弃", "cancelled": "已取消"}
+
+
+@bp.get("/stats")
+@require_auth
+def stats():
+    with g.db.read() as conn:
+        dept = _policy_dept(conn)
+        now = g.now
+        lday = now.astimezone(core.TZ).date()
+        week_start = lday - timedelta(days=lday.weekday())
+        week_from = core.utc(datetime.combine(week_start, time(0, 0), tzinfo=core.TZ))
+        all_scope = "1" if (g.policy["can"]["adminAll"] or g.policy["depts"].get(dept)) else "0"
+        mid = g.member["id"]
+        base = "p.dept_id=? AND p.archived_at IS NULL"
+
+        by_state = [{"state": r["state"], "label": STATE_LABEL.get(r["state"], r["state"]),
+                     "count": r["c"], "amountFen": r["amt"] or 0}
+                    for r in conn.execute(
+            f"SELECT p.state, COUNT(*) c, SUM(IFNULL(p.amount_fen,0)) amt FROM project p"
+            f" WHERE {base} AND p.kind IN ('lead','tender') GROUP BY p.state", (dept,)).fetchall()]
+
+        mine_open = conn.execute(
+            f"SELECT COUNT(*) c FROM project p WHERE {base} AND p.owner_id=?"
+            " AND p.state IN ('open','assessing','registered','submitted')", (dept, mid)).fetchone()["c"]
+        pool = conn.execute(
+            f"SELECT COUNT(*) c FROM project p WHERE {base} AND p.owner_id IS NULL"
+            " AND p.kind IN ('lead','tender') AND p.state='open'"
+            " AND p.id NOT IN (SELECT project_id FROM dismissal WHERE user_id=?)", (dept, mid)).fetchone()["c"]
+        new_week = conn.execute(
+            f"SELECT COUNT(*) c FROM project p WHERE {base} AND p.created_at>=?"
+            " AND p.kind IN ('lead','tender')", (dept, week_from)).fetchone()["c"]
+        won_week = conn.execute(
+            f"SELECT COUNT(*) c, SUM(IFNULL(p.won_fen,0)) amt FROM project p WHERE {base}"
+            " AND p.state='won' AND p.updated_at>=?", (dept, week_from)).fetchone()
+        pipeline = conn.execute(
+            f"SELECT SUM(IFNULL(p.amount_fen,0)) amt FROM project p WHERE {base}"
+            " AND p.state IN ('open','assessing','registered','submitted')", (dept,)).fetchone()["amt"] or 0
+
+        overdue = conn.execute(
+            "SELECT COUNT(*) c FROM milestone m JOIN project p ON p.id=m.project_id"
+            " WHERE p.dept_id=? AND p.archived_at IS NULL AND m.state='confirmed' AND m.due_at<?"
+            " AND (p.owner_id=? OR ?='1')", (dept, core.utc(now), mid, all_scope)).fetchone()["c"]
+        week_nodes = conn.execute(
+            "SELECT COUNT(*) c FROM milestone m JOIN project p ON p.id=m.project_id"
+            " WHERE p.dept_id=? AND p.archived_at IS NULL AND m.state='confirmed'"
+            " AND m.due_at>=? AND m.due_at<? AND (p.owner_id=? OR ?='1')",
+            (dept, week_from, core.utc(datetime.combine(week_start + timedelta(days=7), time(0, 0), tzinfo=core.TZ)),
+             mid, all_scope)).fetchone()["c"]
+        follow_open = conn.execute(
+            "SELECT COUNT(*) c FROM followup WHERE owner_id=? AND state='open'", (mid,)).fetchone()["c"]
+
+        # 近 14 天新增：按北京日期分桶，前端直接画柱状
+        days: list[dict] = []
+        rows = conn.execute(
+            f"SELECT date(p.created_at,'+8 hours') d, COUNT(*) c FROM project p WHERE {base}"
+            " AND p.kind IN ('lead','tender') AND p.created_at>=? GROUP BY d",
+            (dept, core.utc(datetime.combine(lday - timedelta(days=13), time(0, 0), tzinfo=core.TZ)))).fetchall()
+        counts = {r["d"]: r["c"] for r in rows}
+        for i in range(13, -1, -1):
+            d = (lday - timedelta(days=i)).isoformat()
+            days.append({"day": d, "count": counts.get(d, 0)})
+
+        top = [{"name": r["name"], "projects": r["c"], "wonFen": r["w"] or 0}
+               for r in conn.execute(
+            f"SELECT COALESCE(a.name,p.buyer_raw,'未填单位') name, COUNT(*) c,"
+            " SUM(IFNULL(p.won_fen,0)) w FROM project p LEFT JOIN account a ON a.id=p.account_id"
+            f" WHERE {base} AND p.kind IN ('lead','tender','result')"
+            " GROUP BY COALESCE(a.id,p.buyer_raw) ORDER BY c DESC, w DESC LIMIT 6", (dept,)).fetchall()]
+
+        health = compute_health(conn, dept, now)
+        return jsonify({
+            "asOf": core.utc(now),
+            "weekStart": week_start.isoformat(),
+            "counts": {
+                "newThisWeek": new_week, "mineOpen": mine_open, "pool": pool,
+                "overdueNodes": overdue, "weekNodes": week_nodes, "openFollowups": follow_open,
+                "wonThisWeek": won_week["c"] or 0,
+            },
+            "amounts": {"pipelineFen": pipeline, "wonThisWeekFen": won_week["amt"] or 0},
+            "byState": by_state,
+            "daily": days,
+            "topAccounts": top,
+            "health": health["health"],
+            "lastSuccessAt": health["lastSuccessAt"],
+        })
 
 
 # ---------------- 列表 ----------------
