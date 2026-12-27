@@ -62,6 +62,12 @@
   .inline { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .grow { flex:1; }
   .score { font-size:22px; font-weight:700; color:var(--brand); }
+.ask-mask { position:fixed; inset:0; background:rgba(16,24,40,.35); display:flex; align-items:center;
+            justify-content:center; z-index:60; }
+.ask-box { background:#fff; border-radius:12px; padding:16px 18px; width:min(400px,92vw);
+           box-shadow:0 12px 32px rgba(0,0,0,.18); }
+.ask-box h3 { margin:0 0 10px; font-size:15px; }
+.ask-box input, .ask-box textarea { width:100%; box-sizing:border-box; font-size:14px; }
 .acts { list-style:none; padding:0; margin:0; }
 .acts li { padding:10px 0; border-bottom:1px solid #e5e7eb; font-size:14px; }
 
@@ -363,6 +369,35 @@ const DUTY = {owner:"企业所有者", admin:"账号管理员", executive:"经�
               member:"部门成员", contributor:"项目协作", finance:"财务经办"};
 
 const $ = (id) => document.getElementById(id);
+
+// 浏览器原生 prompt 在部分环境（内置浏览器、被策略拦截时）直接返回 null，
+// 用户看到的是"点了没反应"。统一换成页面内输入框，行为可控。
+function askText(title, opts = {}) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.className = "ask-mask";
+    wrap.innerHTML = `<div class="ask-box">
+      <h3>${esc(title)}</h3>
+      ${opts.multiline
+        ? `<textarea id="ask-in" rows="3" placeholder="${esc(opts.placeholder || "")}"></textarea>`
+        : `<input id="ask-in" placeholder="${esc(opts.placeholder || "")}" value="${esc(opts.value || "")}">`}
+      <div class="inline" style="justify-content:flex-end; margin-top:12px">
+        <button class="ghost" id="ask-no">取消</button>
+        <button class="primary" id="ask-ok">${esc(opts.okText || "确定")}</button>
+      </div></div>`;
+    document.body.appendChild(wrap);
+    const input = wrap.querySelector("#ask-in");
+    input.focus();
+    const done = (v) => { wrap.remove(); resolve(v); };
+    wrap.querySelector("#ask-no").onclick = () => done(null);
+    wrap.querySelector("#ask-ok").onclick = () => done(input.value.trim());
+    input.onkeydown = (e) => {
+      if (e.key === "Enter" && !opts.multiline) { e.preventDefault(); done(input.value.trim()); }
+      if (e.key === "Escape") done(null);
+    };
+    wrap.onclick = (e) => { if (e.target === wrap) done(null); };
+  });
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fen = (v) => v == null ? "—" : (v/100).toLocaleString("zh-CN", {maximumFractionDigits:0}) + " 元";
 const wan = (v) => v == null ? "预算待核实" : (v/1000000).toFixed(v % 1000000 ? 1 : 0) + " 万元";
@@ -674,7 +709,12 @@ async function openProject(id) {
     };
     $("act-register").onclick = () => transition("registered", {reason:"已报名"});
     $("act-submit").onclick = () => transition("submitted", {proof:"递交回执"});
-    $("act-won").onclick = () => { const v = prompt("中标金额（元）"); transition("won", {proof:"中标公告", wonFen: v ? Math.round(Number(v) * 100) : null}); };
+    $("act-won").onclick = async () => {
+      const v = await askText("中标金额（元）", {placeholder: "例如 360000；不确定可留空", okText: "确认中标"});
+      if (v === null) return;
+      const num = Number(String(v).replace(/[,，\s]/g, ""));
+      transition("won", {proof: "中标公告", wonFen: num > 0 ? Math.round(num * 100) : null});
+    };
     $("act-lost").onclick = () => transition("lost", {proof:"结果公告"});
     $("act-progress").onclick = () => {
       $("prog-box").hidden = false;
@@ -807,7 +847,9 @@ async function openAccount(id) {
     $("panel").scrollTop = 0;
     $("drawer-close").onclick = () => $("drawer").classList.remove("on");
     $("panel").querySelectorAll("button[data-done]").forEach(b => b.onclick = async () => {
-      const note = prompt("回访结果（一句话）") || "已完成回访";
+      const typed = await askText("回访结果（一句话）", {placeholder: "例如 已电话联系，对方下周给回复", okText: "记下"});
+      if (typed === null) return;
+      const note = typed || "已完成回访";
       try {
         await api("PATCH", `/followups/${b.dataset.done}`, {action:"complete", summary:note}, {version:Number(b.dataset.ver)});
         toast("回访已记录"); $("drawer").classList.remove("on"); loadAccounts();
@@ -960,7 +1002,8 @@ async function loadTeam() {
           </div>
         </div>`).join("");
       const decide = async (id, version, decision) => {
-        const reason = prompt(decision === "approve" ? "通过理由（必填）" : "驳回理由（必填）");
+        const reason = await askText(decision === "approve" ? "通过理由（必填）" : "驳回理由（必填）",
+                                     {placeholder: "一句话说明原因", okText: decision === "approve" ? "通过" : "驳回"});
         if (!reason) return;
         try { await api("POST", `/access-requests/${id}/decision`, {decision, reason}, {version});
           toast(decision === "approve" ? "已通过并授权" : "已驳回"); loadTeam();
@@ -1015,7 +1058,7 @@ async function openMember(mid, name, version) {
     $("drawer").classList.add("on"); $("panel").scrollTop = 0;
     $("drawer-close").onclick = () => $("drawer").classList.remove("on");
     $("panel").querySelectorAll("button[data-rv]").forEach(b => b.onclick = async () => {
-      const reason = prompt("撤销原因（必填）");
+      const reason = await askText("撤销原因（必填）", {placeholder: "一句话说明原因", okText: "确认撤销"});
       if (!reason) return;
       try { await api("POST", `/grants/${b.dataset.rv}/revoke`, {reason}, {version:Number(b.dataset.ver)});
         toast("已撤销，旧会话立即失效"); $("drawer").classList.remove("on"); loadTeam();
@@ -1047,11 +1090,13 @@ async function openMember(mid, name, version) {
           </div></div>`;
         $("h-go").onclick = async () => {
           const byDept = {};
-          p.departments.forEach(x => {
-            if (!x.needReplacement) return;
-            const pick = prompt(`${x.deptName} 的接手人账号 ID（候选：${(x.candidates || []).map(c => c.display + "=" + c.id).join("、") || "无"}）`);
+          for (const x of p.departments) {
+            if (!x.needReplacement) continue;
+            const pick = await askText(`${x.deptName}：指定接手人`,
+              {placeholder: "填候选里的账号 ID", okText: "确认",
+               value: (x.candidates || [])[0] ? (x.candidates[0].id) : ""});
             if (pick) byDept[x.deptId] = pick.trim();
-          });
+          }
           try {
             const r = await api("POST", `/members/${mid}/handover`,
               {previewToken:p.previewToken, reason:$("h-reason").value.trim() || "调岗", mode:"disable", byDept},
@@ -1063,7 +1108,7 @@ async function openMember(mid, name, version) {
       } catch (e) { toast(e.message); }
     };
     $("m-lock").onclick = async () => {
-      const reason = prompt("冻结原因（必填）");
+      const reason = await askText("冻结原因（必填）", {placeholder: "例如 离职、账号异常", okText: "确认冻结"});
       if (!reason) return;
       try { await api("POST", `/members/${mid}/lock`, {reason}, {version});
         toast("已冻结：会话立即断开，主管收到待交接提示"); $("drawer").classList.remove("on"); loadTeam();
@@ -1089,11 +1134,20 @@ $("scope-pick").onchange = () => { S.dept = $("scope-pick").value; switchView(do
 $("drawer").onclick = (e) => { if (e.target === $("drawer")) $("drawer").classList.remove("on"); };
 
 (async () => {
-  try {
-    const me = await api("GET", "/session");
-    S.departments = me.departments || [];
-    applySession(me); showApp();
-  } catch { showLogin(""); }
+  // 冷启动时首个请求可能超时/网络抖动：重试两次再放弃，并把原因写在登录页上，
+  // 否则用户只看到一个空白的登录页，以为是自己没登录。
+  for (let i = 0; i < 3; i++) {
+    try {
+      const me = await api("GET", "/session");
+      S.departments = me.departments || [];
+      applySession(me); showApp();
+      return;
+    } catch (e) {
+      if (e && e.status === 401) { showLogin(""); return; }
+      if (i === 2) { showLogin("自动登录检查失败：" + ((e && e.message) || e) + "（直接登录或刷新重试）"); return; }
+      await new Promise(r => setTimeout(r, 1000 + i * 800));
+    }
+  }
 })();
 </script>
 </body>
