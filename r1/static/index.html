@@ -590,7 +590,7 @@ async function loadBoard() {
       </div>`).join("") : `<p class="empty">还没有项目</p>`;
 
     const maxDay = Math.max(1, ...d.daily.map(x => x.count));
-    const today = ymd(new Date());
+    const today = d.today || ymd(new Date());
     $("b-daily").innerHTML = d.daily.map((x, i) => `
       <div class="${x.day === today ? "today" : ""}" title="${x.day}：${x.count} 条">
         <b>${x.count || ""}</b>

@@ -53,7 +53,9 @@ def test_board_shape(env):
     assert set(d["counts"]) == {"newThisWeek", "mineOpen", "pool", "overdueNodes",
                                 "weekNodes", "openFollowups", "wonThisWeek"}
     assert len(d["daily"]) == 14, "柱状图要固定 14 天，缺的天补 0"
-    assert d["daily"][-1]["day"] == d["asOf"][:10] or d["daily"][-1]["day"] >= d["daily"][0]["day"]
+    # asOf 是 UTC 时间戳，过了北京零点就和"今天"不是同一天，所以另有 today 字段
+    assert d["today"] == d["daily"][-1]["day"], "最后一天必须是北京时间的今天"
+    assert d["today"] >= d["daily"][0]["day"]
     assert all({"day", "count"} == set(x) for x in d["daily"])
     assert isinstance(d["byState"], list) and isinstance(d["topAccounts"], list)
     assert "pipelineFen" in d["amounts"] and "wonThisWeekFen" in d["amounts"]
@@ -86,7 +88,7 @@ def test_board_new_capture_lands_today(env):
 
     after = get(env, f"/api/v1/stats?deptId={env['dept']}").get_json()
     assert after["counts"]["newThisWeek"] == before["counts"]["newThisWeek"] + 1
-    today = after["asOf"][:10]
+    today = after["today"]
     b = {x["day"]: x["count"] for x in before["daily"]}.get(today, 0)
     a = {x["day"]: x["count"] for x in after["daily"]}[today]
     assert a == b + 1, "北京时间当天的桶要算上新线索（不能按 UTC 算到前一天）"

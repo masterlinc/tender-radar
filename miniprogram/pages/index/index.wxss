@@ -20,3 +20,28 @@
   box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, .35);
 }
 .fab-icon { margin-right: 14rpx; font-size: 38rpx; }
+
+/* 缓存提示条 */
+.stale-tip {
+  display: flex; align-items: center;
+  margin: 0 0 16rpx 8rpx; font-size: 24rpx; color: #9a6a3a;
+}
+.stale-tip .dot {
+  width: 12rpx; height: 12rpx; border-radius: 50%; margin-right: 10rpx;
+  background: #ff9f43; animation: blink 1s infinite alternate;
+}
+@keyframes blink { from { opacity: .35; } to { opacity: 1; } }
+
+/* 首屏骨架 */
+.skel { padding: 28rpx 24rpx; }
+.skel-line {
+  height: 26rpx; border-radius: 8rpx; margin-bottom: 18rpx;
+  background: linear-gradient(90deg, #eef1f5 25%, #f7f9fc 37%, #eef1f5 63%);
+  background-size: 400% 100%;
+  animation: skelShine 1.3s ease infinite;
+}
+.skel-line:last-child { margin-bottom: 0; }
+.w40 { width: 40%; } .w60 { width: 60%; } .w70 { width: 70%; }
+.w75 { width: 75%; } .w85 { width: 85%; } .w90 { width: 90%; }
+@keyframes skelShine { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+.skel-foot { text-align: center; color: #b7bfc9; font-size: 24rpx; margin-top: 8rpx; }

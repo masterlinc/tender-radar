@@ -51,3 +51,50 @@ def test_key_bindings_present():
     for token in ('id="login-btn"', 'id="nav"', 'id="view-board"', 'id="view-help"',
                   'data-view="board"', 'data-view="help"'):
         assert token in html, f"缺少 {token}"
+
+
+MP = ROOT / "miniprogram"
+
+
+def _mp_check(rel: str):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("本机没有 node，跳过语法检查")
+    f = MP / rel
+    assert f.exists(), f"小程序文件不存在：{rel}"
+    r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, f"{rel} 语法错误：\n{r.stderr[:800]}"
+
+
+def test_miniprogram_scripts_parse():
+    """F04 小程序 4 个页面 + 2 个工具脚本必须能过语法检查（真机上语法错误 = 白屏）。"""
+    for rel in ("pages/index/index.js", "pages/capture/capture.js",
+                "pages/login/login.js", "pages/lead/lead.js",
+                "utils/api.js", "utils/voice.js"):
+        _mp_check(rel)
+
+
+def test_voice_realtime_wiring():
+    """F05 实时语音的关键接线不能掉：PCM 分片、断句、逐句上屏、整段兜底。"""
+    voice = (MP / "utils/voice.js").read_text(encoding="utf-8")
+    assert "startRealtime" in voice, "voice.js 少了实时模式"
+    assert "onFrameRecorded" in voice, "没接 PCM 分片回调"
+    assert "format: 'PCM'" in voice or 'format: "PCM"' in voice, "录音必须用 PCM 才能分片"
+
+    cap = (MP / "pages/capture/capture.js").read_text(encoding="utf-8")
+    for token in ("onFrame(buf)", "cutSegment()", "enqueue(buf)", "appendLive(text)",
+                  "finishRealtime()", "MAX_SEG_MS", "SILENCE_MS"):
+        assert token in cap, f"capture.js 缺少 {token}"
+
+    api = (MP / "utils/api.js").read_text(encoding="utf-8")
+    assert "transcribePcm" in api and "pcmToWav" in api, "api.js 少了分段识别/整段兜底"
+
+
+def test_home_cache_first_paint():
+    """F06 首页必须先把缓存画出来（用户报过「进去很慢才出数据」）。"""
+    idx = (MP / "pages/index/index.js").read_text(encoding="utf-8")
+    for token in ("readCache(", "writeCache(", "render(", "stale:"):
+        assert token in idx, f"index.js 缺少 {token}"
+    wxml = (MP / "pages/index/index.wxml").read_text(encoding="utf-8")
+    assert "skel" in wxml, "首页要有骨架屏，不能空白等"
+    assert "stale-tip" in wxml, "缓存态要有「正在刷新」提示"

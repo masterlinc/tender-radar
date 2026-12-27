@@ -10,10 +10,9 @@
   </view>
 
   <view class="mic-area">
-    <!-- 声纹波形：只在录音时跳动，一眼看出有没有在录 -->
+    <!-- 声纹波形：柱高跟着真实音量走，说话才跳，一眼看出有没有在录 -->
     <view class="wave {{phase === 'recording' ? 'live' : ''}}">
-      <view wx:for="{{bars}}" wx:key="*this" class="bar"
-            style="animation-delay:{{index * 45}}ms;animation-duration:{{520 + (index % 5) * 90}}ms"></view>
+      <view wx:for="{{levels}}" wx:key="index" class="bar" style="height:{{item}}%"></view>
     </view>
 
     <view class="mic {{phase === 'recording' ? 'on' : ''}}" bindtap="toggleVoice">
@@ -21,10 +20,17 @@
     </view>
 
     <view class="mic-tip {{phase === 'recording' ? 'hot' : ''}}">
-      <block wx:if="{{phase === 'recording'}}">🔴 正在录音 {{recordSec}} 秒，说完点一下红圈</block>
-      <block wx:elif="{{phase === 'uploading'}}">正在把录音转成文字 {{progress}}%</block>
+      <block wx:if="{{phase === 'recording'}}">🔴 正在听（{{recordSec}} 秒）· 已出 {{segCount}} 句<text wx:if="{{pending > 0}}">，还有 {{pending}} 句在转</text>，说完点一下红圈</block>
+      <block wx:elif="{{phase === 'finishing'}}">正在收尾，把最后一句转出来…</block>
+      <block wx:elif="{{phase === 'uploading'}}">正在整理文字…</block>
       <block wx:elif="{{phase === 'starting'}}">正在打开麦克风…</block>
-      <block wx:else>点一下开始说，说完再点一下，自动转文字</block>
+      <block wx:else>点一下开始说，边说边出字，说完再点一下</block>
+    </view>
+
+    <!-- 边录边出的字：先在这儿实时显示，松手后落到下面输入框 -->
+    <view wx:if="{{live}}" class="live">
+      <text class="live-tag">已听到</text>
+      <text class="live-text">{{live}}</text>
     </view>
 
     <view wx:if="{{phase === 'uploading'}}" class="prog">

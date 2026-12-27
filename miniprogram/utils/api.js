@@ -111,6 +111,59 @@ function transcribe(filePath, format, onProgress) {
   })
 }
 
+/**
+ * 实时录音的一段 PCM（16k/16bit/单声道裸流）直接送识别。
+ * uploadFile 只吃文件路径，所以先落到小程序临时目录再传；传完删掉，别把用户文件空间塞满。
+ */
+function transcribePcm(buffer) {
+  return new Promise(function (resolve, reject) {
+    if (!buffer || !buffer.byteLength) {
+      reject({ code: 'EMPTY_AUDIO', message: '这段没声音' })
+      return
+    }
+    const fs = wx.getFileSystemManager()
+    const path = wx.env.USER_DATA_PATH + '/seg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.pcm'
+    const drop = function () {
+      try { fs.unlink({ filePath: path, fail() {} }) } catch (e) { /* 删不掉就算了 */ }
+    }
+    fs.writeFile({
+      filePath: path,
+      data: buffer,
+      success() {
+        transcribe(path, 'pcm').then(function (res) { drop(); resolve(res) },
+          function (err) { drop(); reject(err) })
+      },
+      fail() {
+        reject({ code: 'WRITE_FAIL', message: '这段音频没准备好，再说一次' })
+      }
+    })
+  })
+}
+
+/** 裸 PCM 加 44 字节 WAV 头。整段兜底识别时用 wav，比裸流兼容性更好。 */
+function pcmToWav(buffer) {
+  const sampleRate = 16000
+  const bytes = new Uint8Array(buffer)
+  const wav = new ArrayBuffer(44 + bytes.length)
+  const v = new DataView(wav)
+  const str = function (off, text) { for (let i = 0; i < text.length; i++) v.setUint8(off + i, text.charCodeAt(i)) }
+  str(0, 'RIFF')
+  v.setUint32(4, 36 + bytes.length, true)
+  str(8, 'WAVE')
+  str(12, 'fmt ')
+  v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true)          // PCM
+  v.setUint16(22, 1, true)          // 单声道
+  v.setUint32(24, sampleRate, true)
+  v.setUint32(28, sampleRate * 2, true)
+  v.setUint16(32, 2, true)
+  v.setUint16(34, 16, true)
+  str(36, 'data')
+  v.setUint32(40, bytes.length, true)
+  new Uint8Array(wav, 44).set(bytes)
+  return wav
+}
+
 const api = {
   login: (login, password) =>
     request('POST', '/api/v1/wx/session', { login: login, password: password }),
@@ -118,6 +171,8 @@ const api = {
   logout: () => request('POST', '/api/v1/wx/session/end', {}, { idem: true }),
   home: (dept) => request('GET', '/api/v1/wx/home' + (dept ? '?deptId=' + dept : '')),
   parse: (payload) => request('POST', '/api/v1/captures', payload, { idem: true }),
+  transcribePcm: transcribePcm,
+  pcmToWav: pcmToWav,
   transcribe: transcribe,
   commit: (id, version, body) =>
     request('POST', '/api/v1/captures/' + id + '/commit', body || {},

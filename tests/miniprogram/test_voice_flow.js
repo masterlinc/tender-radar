@@ -15,13 +15,50 @@ const ROOT = path.resolve(__dirname, '../../miniprogram')
 const BASE = 'https://radar.masterlinc.com'
 const LOGIN = process.argv[2] || 'admin'
 const PASSWORD = process.argv[3] || 'Admin2026!'
-const AUDIO = process.argv[4] || path.join(os.tmpdir(), 'asr_t.mp3')
+// 音频不给就自动找，找不到就用 say+ffmpeg 现造一段（macOS 上零配置可跑）
+function findAudio() {
+  const cands = [process.argv[4], '/tmp/asr_t.mp3', path.join(os.tmpdir(), 'asr_t.mp3')].filter(Boolean)
+  for (const c of cands) if (fs.existsSync(c)) return c
+  const out = '/tmp/asr_t.mp3'
+  try {
+    const cp = require('child_process')
+    cp.execFileSync('say', ['-v', 'Tingting', '-o', '/tmp/asr_t.aiff',
+      '普洱学院要采购实训设备，预算八十八万，十二月二十日报名，联系人李老师'])
+    cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', '/tmp/asr_t.aiff',
+      '-ar', '16000', '-ac', '1', '-b:a', '48k', out])
+  } catch (e) {
+    console.error('没有测试音频且造不出来：' + e.message)
+    process.exit(2)
+  }
+  return out
+}
+const AUDIO = findAudio()
+// 同一段话的 16k/16bit 裸 PCM，用来模拟实时录音分片。
+// 找不到就用 ffmpeg 从 mp3 现转一份（os.tmpdir() 在 mac 上是 /var/folders/...，所以两处都找）
+function findPcm() {
+  const cands = [
+    process.env.RADAR_PCM,
+    '/tmp/asr_t.pcm',
+    path.join(os.tmpdir(), 'asr_t.pcm')
+  ].filter(Boolean)
+  for (const c of cands) if (fs.existsSync(c)) return c
+  const out = '/tmp/asr_t.pcm'
+  try {
+    require('child_process').execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', AUDIO,
+      '-f', 's16le', '-acodec', 'pcm_s16le', '-ar', '16000', '-ac', '1', out])
+  } catch (e) {
+    console.error('转不出 PCM：' + e.message)
+    process.exit(2)
+  }
+  return out
+}
+const PCM = findPcm()
 
 let token = ''
 let deptId = ''
 const storage = {}
 let rec = null
-let failNextUpload = null
+let failUploads = 0   // 还要让几次上传失败（分段+整段兜底全都失败时用）
 
 const results = []
 function ok(name) { results.push([true, name]); console.log('  ✔ ' + name) }
@@ -50,21 +87,21 @@ function postJson(pathname, body, headers) {
 }
 
 /** 真 multipart 上传，模拟 wx.uploadFile 的成功/失败两种形态。 */
-function uploadMultipart(filePath, headers, onProgress) {
+function uploadMultipart(filePath, headers, onProgress, fmt) {
   return new Promise(function (resolve, reject) {
-    if (failNextUpload) {
-      const code = failNextUpload
-      failNextUpload = null
+    if (failUploads > 0) {
+      failUploads -= 1
+      const code = 503
       setTimeout(function () { resolve({ statusCode: code, data: JSON.stringify({ code: 'DEPENDENCY_DOWN', message: '语音识别暂时不可用' }) }) }, 20)
       return
     }
     const boundary = '----radar' + Date.now()
     const head = Buffer.from(
       '--' + boundary + '\r\n' +
-      'Content-Disposition: form-data; name="format"\r\n\r\nmp3\r\n' +
+      'Content-Disposition: form-data; name="format"\r\n\r\n' + (fmt || 'mp3') + '\r\n' +
       '--' + boundary + '\r\n' +
-      'Content-Disposition: form-data; name="audio"; filename="a.mp3"\r\n' +
-      'Content-Type: audio/mpeg\r\n\r\n')
+      'Content-Disposition: form-data; name="audio"; filename="a.' + (fmt || 'mp3') + '"\r\n' +
+      'Content-Type: application/octet-stream\r\n\r\n')
     const tail = Buffer.from('\r\n--' + boundary + '--\r\n')
     const file = fs.readFileSync(filePath)
     const body = Buffer.concat([head, file, tail])
@@ -102,6 +139,25 @@ global.wx = {
   getSetting(o) { o.success({ authSetting: { 'scope.record': true } }) },
   authorize(o) { o.success && o.success() },
   openSetting(o) { o.complete && o.complete() },
+  // 实时模式要把每句 PCM 先落到临时文件再 uploadFile，这里给个真的文件系统
+  env: { USER_DATA_PATH: path.join(os.tmpdir(), 'radar_wxdata') },
+  getFileSystemManager() {
+    const dir = path.join(os.tmpdir(), 'radar_wxdata')
+    try { fs.mkdirSync(dir, { recursive: true }) } catch (e) {}
+    return {
+      writeFile(o) {
+        try {
+          fs.writeFileSync(o.filePath, Buffer.from(new Uint8Array(o.data)))
+          o.success && o.success({})
+        } catch (e) { o.fail && o.fail(e) }
+      },
+      unlink(o) {
+        try { fs.unlinkSync(o.filePath) } catch (e) {}
+        o.success && o.success({})
+        o.fail && null
+      }
+    }
+  },
   reLaunch() {},
   request(o) {
     const u = new URL(o.url)
@@ -125,7 +181,8 @@ global.wx = {
   uploadFile(o) {
     const h = Object.assign({}, o.header || {})
     const task = { onProgressUpdate(cb) { task._cb = cb } }
-    uploadMultipart(o.filePath, h, function (p) { task._cb && task._cb({ progress: p.progress }) })
+    const fmt = (o.formData && o.formData.format) || 'mp3'
+    uploadMultipart(o.filePath, h, function (p) { task._cb && task._cb({ progress: p.progress }) }, fmt)
       .then(function (res) {
         if (res.statusCode === 0) { o.fail && o.fail({ errMsg: res.errMsg || 'network' }); return }
         o.success && o.success({ statusCode: res.statusCode, data: res.data })
@@ -134,13 +191,33 @@ global.wx = {
   },
   getRecorderManager() {
     const m = {
-      _start: null, _stop: null, _error: null,
+      _start: null, _stop: null, _error: null, _frame: null,
       onStart(cb) { m._start = cb },
       onStop(cb) { m._stop = cb },
       onError(cb) { m._error = cb },
-      offStart() {}, offStop() {}, offError() {},
-      start() { setTimeout(function () { m._start && m._start() }, 30) },
+      onFrameRecorded(cb) { m._frame = cb },
+      offStart() {}, offStop() {}, offError() {}, offFrameRecorded() {},
+      start(opts) {
+        setTimeout(function () { m._start && m._start() }, 30)
+        // 实时模式：按真机节奏（一帧 2KB ≈ 64ms）把 PCM 喂进去，测试里放 3 倍速
+        if (opts && String(opts.format).toUpperCase() === 'PCM' && m._frame) {
+          const data = fs.readFileSync(PCM)
+          const frame = (opts.frameSize || 2) * 1024
+          let off = 0
+          m._timer = setInterval(function () {
+            if (off >= data.length) { clearInterval(m._timer); m._timer = null; return }
+            const end = Math.min(data.length, off + frame)
+            const slice = data.subarray(off, end)
+            off = end
+            m._frame({
+              frameBuffer: slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength),
+              isLastFrame: off >= data.length
+            })
+          }, 20)
+        }
+      },
       stop() {
+        if (m._timer) { clearInterval(m._timer); m._timer = null }
         setTimeout(function () {
           m._stop && m._stop({ tempFilePath: AUDIO, duration: 3200 })
         }, 30)
@@ -197,7 +274,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   page.toggleVoice()
   for (let i = 0; i < 60 && page.data.phase !== 'idle'; i++) await sleep(250)
   check('上传结束回到 idle', page.data.phase === 'idle', page.data.phase)
-  check('进度到 100%', page.data.progress === 100, String(page.data.progress))
+  check('实时同传区有字（live 不是空的）', String(page.data.live || '').length >= 4, JSON.stringify(page.data.live))
   const text = String(page.data.text || '')
   check('识别文本已回填到输入框', text.length >= 4, JSON.stringify(text))
   check('识别内容像话（含地点或预算）', /普洱|预算|空调|李老师/.test(text), JSON.stringify(text))
@@ -219,17 +296,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   console.log('\n== 4) 上传失败：要留录音、说人话、能一键重传')
   const page2 = makePage(pageConfig)
   page2.onLoad({})
-  failNextUpload = 503
+  failUploads = 9              // 分段识别和整段兜底都要失败，才走得到失败分支
   page2.toggleVoice()          // 开始说
-  await sleep(200)
+  await sleep(1600)            // 等音频（3 倍速约 2.2 秒）喂得差不多
   page2.toggleVoice()          // 说完点结束 → 真上传（这次让它返回 503）
   for (let i = 0; i < 40 && page2.data.phase !== 'idle'; i++) await sleep(250)
   check('失败后回到 idle，不是卡在 uploading', page2.data.phase === 'idle', page2.data.phase)
   check('给了人话提示', /没转成文字|语音识别|暂时不可用|重说|打字/.test(String(page2.data.error || '')), page2.data.error)
-  check('录音留着可重传', !!page2.data.lastRec, JSON.stringify(page2.data.lastRec))
-  page2.retryUpload()
-  for (let i = 0; i < 60 && page2.data.phase !== 'idle'; i++) await sleep(250)
-  check('重传后拿到文字', String(page2.data.text || '').length >= 4, JSON.stringify(page2.data.text))
+  // 实时模式不落整段录音文件（边录边发），失败后应该是「能立刻再说一次」而不是卡住
+  failUploads = 0
+  await sleep(200)
+  page2.toggleVoice()
+  await sleep(500)
+  check('失败后能立刻重新开始说', page2.data.phase === 'recording',
+    page2.data.phase + ' / ' + page2.data.error)
+  page2.toggleVoice()
 
   const failed = results.filter((x) => !x[0])
   console.log('\n结果：' + (failed.length ? failed.length + ' 项失败' : '全部通过') + `（共 ${results.length} 项）`)

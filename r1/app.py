@@ -47,7 +47,9 @@ def create_app(settings: Settings | None = None) -> Flask:
     app = Flask(__name__, static_folder=None)
     app.config["SETTINGS"] = settings
     app.config["DB"] = core.Db(settings)
-    app.config["MAX_CONTENT_LENGTH"] = 128 * 1024
+    # 全局上限按"最大的合法请求"设：语音转写是多段 PCM 上传，5 秒就有 160 KiB。
+    # JSON 的 128 KiB 限制仍在 _guard 里逐请求把关，不靠这个全局值。
+    app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
     app.json.ensure_ascii = False
 
     from .api_auth import bp as auth_bp
@@ -112,7 +114,7 @@ def create_app(settings: Settings | None = None) -> Flask:
 
     @app.errorhandler(413)
     def _too_large(_e):
-        return _json_error(ApiError(413, "TOO_LARGE", "请求体超过 128 KiB"))
+        return _json_error(ApiError(413, "TOO_LARGE", "请求体太大：音频最大 6 MiB，其它请求最大 128 KiB"))
 
     @app.errorhandler(404)
     def _nf(_e):

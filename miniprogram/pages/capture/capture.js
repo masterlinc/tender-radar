@@ -24,6 +24,50 @@ const ISSUE = {
   MISSING_ACCOUNT: '需要先关联客户'
 }
 
+// ---- 实时录音用的小工具 ----
+// 16k/16bit/单声道：1 毫秒 = 32 字节；2KB 一帧 ≈ 64ms
+const BYTES_PER_MS = 32
+const VOICE_RMS = 700       // 音量门限，超过就算在说话
+const SILENCE_MS = 520      // 停这么久就断句（太短会把一句话切碎，太长字出来慢）
+const MIN_SEG_MS = 1000     // 一句话识别要求至少 1 秒，不够的段不发
+const MAX_SEG_MS = 5000     // 一直说不停时每 5 秒强制断一次（160 KiB，4G 传得动）
+
+function pcmRms(buf) {
+  const v = new Int16Array(buf)
+  let sum = 0
+  let n = 0
+  for (let i = 0; i < v.length; i += 4) {      // 抽样算，省电
+    const x = v[i] / 32768
+    sum += x * x
+    n++
+  }
+  return Math.round(Math.sqrt(sum / Math.max(1, n)) * 32768)
+}
+
+function concatPcm(list) {
+  let len = 0
+  for (let i = 0; i < list.length; i++) len += list[i].byteLength
+  const out = new Uint8Array(len)
+  let off = 0
+  for (let i = 0; i < list.length; i++) {
+    out.set(new Uint8Array(list[i]), off)
+    off += list[i].byteLength
+  }
+  return out.buffer
+}
+
+/** 由音量生成 24 根柱子（中间高两边低），看起来才像声纹 */
+function waveOf(level) {
+  const out = []
+  const base = Math.max(6, Math.min(100, Math.round(level / 32768 * 220)))
+  for (let i = 0; i < 24; i++) {
+    const dist = Math.abs(i - 11.5) / 11.5
+    const h = base * (1 - dist * 0.65) * (0.6 + Math.random() * 0.8)
+    out.push(Math.max(6, Math.min(100, Math.round(h))))
+  }
+  return out
+}
+
 function day(iso) {
   if (!iso) return ''
   const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/)
@@ -46,6 +90,10 @@ Page({
     errorCode: '',
     lastRec: null,
     bars: [],
+    levels: [],
+    live: '',          // 边录边出的字
+    segCount: 0,       // 已经上屏几句
+    pending: 0,        // 还在识别的句数
     partial: '',
     busy: false,
     voiceOk: true,
@@ -78,7 +126,9 @@ Page({
     // 声纹波形：24 根柱子，每根延迟/周期不同才像真波形
     const bars = []
     for (let i = 0; i < 24; i++) bars.push(i)
-    this.setData({ voiceOk: voice.available(), bars: bars })
+    const levels = []
+    for (let i = 0; i < 24; i++) levels.push(10)
+    this.setData({ voiceOk: voice.available(), bars: bars, levels: levels })
   },
 
   pickMode(e) {
@@ -93,21 +143,39 @@ Page({
     this.setData({ inputFocus: false })
   },
 
-  // 说话录入：录音 → 上传 → 腾讯云一句话识别 → 回填文本 → 直接开始理解
+  // 说话录入：边说边出字。
+  // 录音用 PCM 分片 → 停顿半秒就断一句 → 这句单独送识别 → 立刻上屏，
+  // 不必等整段说完。松手后把最后半句补上，再统一走一次 AI 识别。
   toggleVoice() {
     const self = this
     const d = this.data
     if (d.phase === 'uploading') return
     if (d.phase === 'recording') {
-      this.setData({ phase: 'starting' })   // 防止连点重复 stop
+      this.setData({ phase: 'finishing' })   // 防止连点重复 stop
       voice.stop()
       return
     }
-    this.setData({ phase: 'starting', error: '', errorCode: '', progress: 0, recordSec: 0, partial: '' })
-    voice.start({
-      onStart() { self.setData({ phase: 'recording', recording: true, recordSec: 0 }) },
-      onTick(sec) { self.setData({ recordSec: sec }) },
-      onDone(rec) { self.upload(rec) },
+    this.setData({
+      phase: 'starting', recording: false, recordSec: 0,
+      error: '', errorCode: '', progress: 0, partial: '',
+      live: '', segCount: 0, pending: 0
+    })
+    this._chunks = []
+    this._vad = null
+    this._queue = Promise.resolve()
+    this._pending = 0
+    this._segFail = ''
+    this._lastLv = 0
+
+    voice.startRealtime({
+      onStart() {
+        self.setData({ phase: 'recording', recording: true, recordSec: 0 })
+      },
+      onTick(sec) {
+        if (sec !== self.data.recordSec) self.setData({ recordSec: sec })
+      },
+      onFrame(buf) { self.onFrame(buf) },
+      onStop() { self.finishRealtime() },
       onError(err) {
         self.setData({
           phase: 'idle', recording: false, recordSec: 0,
@@ -115,6 +183,130 @@ Page({
           error: (err && err.message) || '录音失败'
         })
       }
+    })
+  },
+
+  // 每收到一小片声音：算音量画声纹、判断有没有在说话、停顿够久就断句发出去
+  onFrame(buf) {
+    const self = this
+    if (!this._chunks) this._chunks = []
+    this._chunks.push(buf)
+
+    const rms = pcmRms(buf)
+    const now = Date.now()
+    if (now - this._lastLv > 110) {
+      this._lastLv = now
+      this.setData({ levels: waveOf(rms) })
+    }
+
+    const st = this._vad || (this._vad = { speaking: false, from: 0, voicems: 0, silence: 0 })
+    const ms = Math.round(buf.byteLength / BYTES_PER_MS)
+
+    if (rms > VOICE_RMS) {
+      if (!st.speaking) {
+        st.speaking = true
+        st.from = this._chunks.length - 1
+        st.voicems = 0
+        st.silence = 0
+      }
+      st.voicems += ms
+      st.silence = 0
+    } else if (st.speaking) {
+      st.silence += ms
+      st.voicems += ms
+    }
+
+    if (st.speaking && st.silence >= SILENCE_MS && st.voicems >= MIN_SEG_MS) {
+      this.cutSegment()
+    } else if (st.speaking && st.voicems >= MAX_SEG_MS) {
+      this.cutSegment()
+    }
+  },
+
+  // 把 [from, 末尾] 这段声音切出去排队识别，游标归零等下一句
+  cutSegment() {
+    const st = this._vad
+    if (!st || !st.speaking) return
+    const to = this._chunks.length
+    if (to > st.from) {
+      const seg = concatPcm(this._chunks.slice(st.from, to))
+      if (seg.byteLength >= MIN_SEG_MS * BYTES_PER_MS) this.enqueue(seg)
+    }
+    st.speaking = false
+    st.from = to
+    st.voicems = 0
+    st.silence = 0
+  },
+
+  // 排队串行识别：一句一句发，避免同时打太多请求被限流
+  enqueue(buf) {
+    const self = this
+    this._pending += 1
+    this.setData({ pending: this._pending })
+    this._queue = this._queue.then(function () {
+      return store.api.transcribePcm(buf)
+    }).then(function (res) {
+      const got = String((res && res.text) || '').trim()
+      if (got) self.appendLive(got)
+    }).catch(function (err) {
+      // 某一句失败不打断整段，最后统一兜底
+      self._segFail = (err && err.message) || '这句没识别出来'
+    }).then(function () {
+      self._pending = Math.max(0, self._pending - 1)
+      self.setData({ pending: self._pending })
+    })
+  },
+
+  appendLive(text) {
+    const live = String(this.data.live || '')
+    const next = live ? live + '，' + text : text
+    const prev = String(this.data.text || '').replace(/[\s，,。；;]+$/, '')
+    this.setData({
+      live: next,
+      segCount: this.data.segCount + 1,
+      text: prev ? prev + '，' + text : text,
+      voiceHint: '',
+      error: ''
+    })
+  },
+
+  // 松手：补最后半句 → 等全部句子上屏 → 一句都没出来就用整段兜底
+  finishRealtime() {
+    const self = this
+    const st = this._vad
+    if (st && st.speaking) {
+      const to = (this._chunks || []).length
+      if (to > st.from) {
+        const seg = concatPcm(this._chunks.slice(st.from, to))
+        if (seg.byteLength >= 400 * BYTES_PER_MS) this.enqueue(seg)
+      }
+    }
+    this._vad = null
+    this.setData({ phase: 'uploading', uploading: true, recording: false, progress: 1 })
+
+    this._queue.then(function () {
+      if (String(self.data.live || '').trim()) return null
+      // 全程没切出有效句子（说得很轻、或设备音量门限偏高）：整段加 WAV 头再识别一次
+      const all = concatPcm(self._chunks || [])
+      if (all.byteLength < MIN_SEG_MS * BYTES_PER_MS) {
+        return Promise.reject({ code: 'TOO_SHORT', message: '说得太短了，多说两秒' })
+      }
+      return store.api.transcribePcm(store.api.pcmToWav(all)).then(function (res) {
+        const got = String((res && res.text) || '').trim()
+        if (got) self.appendLive(got)
+      })
+    }).then(function () {
+      const got = String(self.data.live || '').trim()
+      const err = String(self.data.error || '')
+      self.setData({ phase: 'idle', uploading: false, recording: false, progress: 0 })
+      if (!got) {
+        self.setData({ error: err || self._segFail || '没听清，再说一遍或直接打字' })
+        return
+      }
+      self.parse()
+    }).catch(function (e) {
+      const msg = (e && e.message) || self._segFail || '这段没转成文字，直接打字也行'
+      self.setData({ phase: 'idle', uploading: false, recording: false, progress: 0, error: msg })
     })
   },
 

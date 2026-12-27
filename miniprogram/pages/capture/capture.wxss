@@ -20,13 +20,10 @@
 }
 .wave.live { opacity: 1; }
 .bar {
-  width: 8rpx; height: 74rpx; margin: 0 4rpx; border-radius: 4rpx;
-  background: #dc2626; transform: scaleY(.2); transform-origin: center;
-  animation-name: wavePulse; animation-iteration-count: infinite;
-  animation-direction: alternate; animation-timing-function: ease-in-out;
-  animation-play-state: paused;
+  width: 8rpx; height: 10%; margin: 0 4rpx; border-radius: 4rpx;
+  background: #dc2626; transition: height .1s linear;
 }
-.wave.live .bar { animation-play-state: running; }
+.wave.live .bar { background: #ef4444; }
 @keyframes wavePulse {
   from { transform: scaleY(.16); }
   to   { transform: scaleY(1); }
@@ -96,3 +93,15 @@
 }
 
 .acct-swap { margin-left: 8px; color: #1a73e8; text-decoration: underline; }
+
+/* 实时上屏的文字 */
+.live {
+  margin: 10rpx auto 0; width: 640rpx; padding: 14rpx 18rpx;
+  background: #fff7f2; border: 1rpx solid #ffd9c2; border-radius: 14rpx;
+  display: flex; align-items: flex-start;
+}
+.live-tag {
+  flex: none; margin-right: 12rpx; padding: 2rpx 10rpx; border-radius: 8rpx;
+  background: #ff6a3d; color: #fff; font-size: 22rpx; line-height: 1.6;
+}
+.live-text { flex: 1; font-size: 28rpx; color: #7a3a1c; line-height: 1.5; }

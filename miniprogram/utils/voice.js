@@ -161,6 +161,96 @@ function start(opts) {
   })
 }
 
+// ---------------- 实时模式：边说边出字 ----------------
+// 为什么是分片而不是真流式：微信小程序里云函数不支持长连接 WebSocket，
+// 也没有可用的同传插件（个人主体申请不到）。所以走「录音分片 → 静音断句 →
+// 每句单独识别 → 逐句上屏」，停顿半秒左右字就出来了，体感接近飞书。
+// 每段都用一句话识别，仍走免费额度（5000 次/月），60 秒大概 5-8 次。
+
+let rt = null
+
+function startRealtime(opts) {
+  opts = opts || {}
+  if (active || rt) return Promise.resolve(false)
+  return ensurePermission().then(function (ok) {
+    if (!ok) {
+      opts.onError && opts.onError({ code: 'NO_PERMISSION', message: '没开麦克风权限，先用键盘打也行' })
+      return false
+    }
+    const m = manager()
+    rt = { frames: 0, bytes: 0 }
+    active = true
+    handlers = opts
+
+    let started = false
+    const guard = setTimeout(function () {
+      if (started) return
+      active = false; rt = null; clearTicker()
+      opts.onError && opts.onError({ code: 'NO_START', message: '麦克风没启动：检查手机设置里微信的麦克风权限' })
+    }, 1800)
+
+    bindOff(m, 'Start'); bindOff(m, 'Stop'); bindOff(m, 'Error'); bindOff(m, 'FrameRecorded')
+
+    m.onStart(function () {
+      started = true
+      clearTimeout(guard)
+      startedAt = Date.now()
+      clearTicker()
+      ticker = setInterval(function () {
+        if (opts.onTick) opts.onTick(Math.round((Date.now() - startedAt) / 1000))
+      }, 300)
+      opts.onStart && opts.onStart()
+    })
+
+    m.onFrameRecorded(function (res) {
+      const buf = res && res.frameBuffer
+      if (!buf) return
+      rt.frames += 1
+      rt.bytes += buf.byteLength
+      opts.onFrame && opts.onFrame(buf)
+    })
+
+    m.onStop(function (res) {
+      const frames = rt ? rt.frames : 0
+      active = false
+      rt = null
+      clearTicker()
+      if (frames === 0) {
+        opts.onError && opts.onError({ code: 'NO_AUDIO', message: '没录上，再按一次' })
+        return
+      }
+      opts.onStop && opts.onStop({ frames: frames })
+    })
+
+    m.onError(function (err) {
+      started = true
+      clearTimeout(guard)
+      active = false; rt = null; clearTicker()
+      const msg = (err && err.errMsg) || ''
+      if (/cancel/i.test(msg)) return
+      opts.onError && opts.onError({ code: 'RECORD_FAIL', message: '录音失败，检查下麦克风或重试' })
+    })
+
+    try {
+      m.start({
+        duration: config.recordMs || 60000,
+        format: 'PCM',          // 16k/16bit/单声道裸流，腾讯云一句话识别直接支持
+        sampleRate: 16000,
+        numberOfChannels: 1,
+        frameSize: 2            // 2KB ≈ 64ms 一帧，够做音量与断句
+      })
+    } catch (e) {
+      started = true
+      clearTimeout(guard)
+      active = false; rt = null; clearTicker()
+      if (typeof console !== 'undefined' && console.error) console.error('[voice] start PCM failed', e)
+      opts.onError && opts.onError({ code: 'RECORD_FAIL', message: '这台手机的录音不支持实时模式，换整段录音' })
+      return false
+    }
+    return true
+  })
+}
+
 function stop() {
   clearTicker()
   if (!active) return
@@ -185,6 +275,7 @@ function recording() {
 
 module.exports = {
   start: start,
+  startRealtime: startRealtime,
   stop: stop,
   recording: recording,
   last: function () { return lastRec },

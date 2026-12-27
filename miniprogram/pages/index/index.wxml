@@ -9,12 +9,30 @@
     <view wx:else class="muted">{{dept.name}}</view>
   </view>
 
+  <!-- 正在用上次的数据，后面还在刷新 -->
+  <view wx:if="{{stale}}" class="stale-tip">
+    <text class="dot"></text>显示 {{cacheAt}} 的数据，正在刷新…
+  </view>
+
   <view wx:if="{{error}}" class="card">
     <view class="muted">{{error}}</view>
     <view class="btn ghost gap" bindtap="load">重试</view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <!-- 骨架屏：第一次进来（还没有任何缓存）时先占好位置，比一片空白强 -->
+  <block wx:if="{{loading}}">
+    <view class="skel card">
+      <view class="skel-line w40"></view>
+      <view class="skel-line w90"></view>
+      <view class="skel-line w75"></view>
+    </view>
+    <view class="skel card">
+      <view class="skel-line w40"></view>
+      <view class="skel-line w85"></view>
+      <view class="skel-line w60"></view>
+    </view>
+    <view class="skel-foot">正在取数据…</view>
+  </block>
 
   <block wx:else>
     <view class="card">

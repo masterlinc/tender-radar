@@ -363,6 +363,9 @@ def stats():
         health = compute_health(conn, dept, now)
         return jsonify({
             "asOf": core.utc(now),
+            # asOf 是 UTC，跨过北京零点后它和"今天"不是同一天。
+            # 前端要标今天那根柱子、测试要断言当天的桶，都得用这个北京日期。
+            "today": lday.isoformat(),
             "weekStart": week_start.isoformat(),
             "counts": {
                 "newThisWeek": new_week, "mineOpen": mine_open, "pool": pool,
