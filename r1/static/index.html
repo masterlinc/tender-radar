@@ -38,6 +38,20 @@
   input, textarea, select { width:100%; padding:8px 10px; border:1px solid var(--line);
                             border-radius:7px; font:inherit; background:#fff; }
   textarea { min-height:120px; resize:vertical; }
+  /* 语音：声纹柱 + 实时文字，让人一眼看出「正在录」 */
+  .voice-live { display:flex; gap:12px; align-items:center; margin-top:10px; }
+  .wave { display:flex; align-items:center; gap:3px; height:36px; flex:0 0 auto; }
+  .wave i { display:block; width:4px; height:4px; border-radius:2px; background:#c8d2e0;
+            transition:height .09s linear, background .09s linear; }
+  .wave.rec i { background:#9fb3c8; }
+  .wave.loud i { background:var(--bad); }
+  .voice-sec { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums;
+               min-width:52px; text-align:right; }
+  .live { flex:1; min-height:36px; max-height:132px; overflow:auto; white-space:pre-wrap;
+          background:#f7f9fc; border:1px solid var(--line); border-radius:8px;
+          padding:7px 10px; font-size:14px; line-height:1.55; color:var(--ink); }
+  .live .seg { color:var(--ink); }
+  .live .pending { color:var(--muted); font-size:12px; }
   label { font-size:13px; color:var(--muted); display:block; margin:10px 0 4px; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
   th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
@@ -235,8 +249,10 @@ details.faq p { margin:8px 0 0; font-size:13px; color:#495062; line-height:1.8; 
         <p>从公开渠道自动采集来的项目，标的是“待核实”——意思是这条是机器抓的，还没人确认过。
         点开详情点「来源已核实」，这条就能放心往下推进了。</p></details>
       <details class="faq"><summary>语音点了没反应 / 录完没文字？</summary>
-        <p>先确认微信里允许了麦克风权限；录音时会有红色声纹柱和秒数在跳动，说明正在录。
-        一段最多 60 秒，说长了就分开说两次。上传失败会显示红色重试按钮，点一下重传。</p></details>
+        <p>电脑端先看地址栏左边的🔒或🎤图标，把「麦克风」改成允许，再点一次「语音输入」；
+        微信小程序里则要在微信的权限设置里允许麦克风。点下去后声纹柱会跳动、右上角秒数往上走，说明正在录；
+        说话时柱体变红。每说完一句停顿半秒自动上屏，单句最长 6 秒，长话会自动切段，不用担心中断。
+        网络慢时右上角会提示「还有 N 句在转」，等它转完再点「AI 识别并预览」。</p></details>
       <details class="faq"><summary>手机上记的，电脑上能看到吗？</summary>
         <p>能。同一个账号、同一个部门，说的、存的、改的都是同一份数据，手机说完，电脑刷新就能看到。</p></details>
       <details class="faq"><summary>周报为什么总是周一？</summary>
@@ -287,6 +303,11 @@ details.faq p { margin:8px 0 0; font-size:13px; color:#495062; line-height:1.8; 
           <button class="ghost" id="c-mic" type="button">🎤 语音输入</button>
           <button class="primary" id="c-parse">AI 识别并预览</button>
           <span class="muted" id="c-voice-hint">点麦克风直接说，边说边转文字；也可粘贴公告原文</span>
+        </div>
+        <div class="voice-live" id="c-voice-live" hidden>
+          <div class="wave" id="c-wave"></div>
+          <div class="live" id="c-live"></div>
+          <div class="voice-sec" id="c-voice-sec">0.0s</div>
         </div>
       </div>
       <div class="card" id="c-preview-card" hidden>
@@ -884,9 +905,15 @@ $("board-go").onclick = () => switchView("board");
 $("p-q").onkeydown = (e) => { if (e.key === "Enter") loadProjects(); };
 $("a-refresh").onclick = loadAccounts; $("a-scope").onchange = loadAccounts;
 $("a-q").onkeydown = (e) => { if (e.key === "Enter") loadAccounts(); };
-/* ---------- 语音输入：浏览器自带语音识别，音频不出本机、不额外花钱 ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-const voice = { rec: null, on: false, base: "", final: "", interim: "" };
+/* ---------- 语音输入：本机采 PCM → 我们自己的后端识别（不出境、不花钱、逐句上屏） ----------
+   旧做法用浏览器自带的语音识别接口（webkit 那一套），它把声音发到境外服务，国内网络基本连不上，
+   表现就是「点了没反应」。现在改成 WebAudio 采 16k 单声道 PCM，按静音自动断句，
+   逐句上传到 /api/v1/transcriptions（腾讯云一句话识别，和小程序同一条链路）。 */
+const ASR_RATE = 16000, ASR_VOICE_RMS = 700, ASR_SILENCE_MS = 520,
+      ASR_MIN_MS = 900, ASR_MAX_MS = 6000, WAVE_BARS = 24;
+const voice = { on:false, ctx:null, stream:null, node:null, src:null, rate:ASR_RATE,
+                chunks:[], ms:0, loud:0, silent:0, queue:[], busy:false,
+                segs:0, failed:0, quiet:0, text:"", base:"", t0:0, sec:null, bars:[] };
 
 function voiceHint(text, warn) {
   const el = $("c-voice-hint");
@@ -895,45 +922,198 @@ function voiceHint(text, warn) {
   el.style.color = warn ? "var(--bad)" : "";
 }
 function voicePaint() {
-  $("c-text").value = voice.base + voice.final + voice.interim;
+  const head = (voice.base ? voice.base + " " : "") + voice.text;
+  $("c-text").value = head;
+  const live = $("c-live");
+  if (live) {
+    const pending = voice.queue.length + (voice.busy ? 1 : 0);
+    live.innerHTML = esc(voice.text || (voice.on ? "…" : "")) +
+      (pending ? `<div class="pending">还有 ${pending} 句在转</div>` : "");
+    live.scrollTop = live.scrollHeight;
+  }
+}
+function voiceDraw(rms) {
+  const lvl = Math.min(1, rms / 2400);
+  const phase = Date.now() / 120;
+  voice.bars.forEach((b, i) => {
+    const shape = 0.5 + 0.5 * Math.abs(Math.sin(phase + i * 0.7));
+    b.style.height = (4 + Math.round(lvl * 30 * shape)) + "px";
+  });
+  const wave = $("c-wave");
+  if (wave) wave.className = "wave " + (rms >= ASR_VOICE_RMS ? "loud" : "rec");
+}
+function pcmToWav(pcm, rate) {
+  const n = pcm.length, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true);
+  dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, pcm[i], true);
+  return new Blob([buf], {type: "audio/wav"});
+}
+async function voiceUpload(pcm) {
+  const fd = new FormData();
+  fd.append("format", "wav");
+  fd.append("audio", pcmToWav(pcm, ASR_RATE), "seg.wav");
+  const res = await fetch("/api/v1/transcriptions", {
+    method: "POST", credentials: "same-origin", body: fd,
+    headers: {"X-CSRF-Token": S.csrf || "", "Idempotency-Key": "web-asr-" + crypto.randomUUID()}
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) showLogin();
+    throw new Error((data && data.message) || ("识别失败 " + res.status));
+  }
+  return String((data && data.text) || "").trim();
+}
+async function voicePump() {
+  if (voice.busy) return;
+  voice.busy = true;
+  while (voice.queue.length) {
+    const pcm = voice.queue.shift();
+    voicePaint();
+    try {
+      const t = await voiceUpload(pcm);
+      if (t) { voice.text += (voice.text ? "\n" : "") + t; voice.segs++; }
+    } catch (e) {
+      voice.failed++;
+      voiceHint("这段没转出来（" + e.message + "），可以再说一遍，或直接手打", true);
+    }
+    voicePaint();
+  }
+  voice.busy = false;
+  voicePaint();
+  if (!voice.on) {
+    voiceHint("已停止：" + voice.segs + " 句已转成文字" +
+      (voice.failed ? "，" + voice.failed + " 句没转出来（可重说或手打）" : "，可直接修改，或点「AI 识别并预览」"),
+      voice.failed > 0);
+  }
+}
+function voiceJoin() {
+  const n = voice.chunks.reduce((a, c) => a + c.length, 0), out = new Int16Array(n);
+  let off = 0;
+  for (const c of voice.chunks) { out.set(c, off); off += c.length; }
+  return out;
+}
+function voiceCut() {
+  const silentMs = voice.silent, loudMs = voice.loud, pcmAll = voiceJoin();
+  voice.chunks = []; voice.ms = 0; voice.loud = 0; voice.silent = 0;
+  if (pcmAll.length < ASR_RATE * 0.3) return;           // 太短，当作咳嗽/噪音丢掉
+  if (loudMs < 260) {                                   // 整段几乎没声音：别上传，省额度也避免返回空
+    voice.quiet = (voice.quiet || 0) + 1;
+    if (voice.quiet === 2) voiceHint("没听到清晰的声音：靠近麦克风、确认系统输入设备选对了，说完停半秒会自动上屏", true);
+    return;
+  }
+  const trim = Math.min(Math.round(silentMs / 1000 * ASR_RATE), Math.max(0, pcmAll.length - Math.round(ASR_RATE * 0.3)));
+  const pcm = trim > 0 ? pcmAll.subarray(0, pcmAll.length - trim) : pcmAll;
+  voice.queue.push(pcm);
+  voicePump();
+}
+/* 网页麦克风拿到的是 44.1k/48k，这里降采样到 16k，同时算这一段音量用来断句 */
+function voiceFeed(f32) {
+  const ratio = voice.rate / ASR_RATE;
+  const outN = Math.max(1, Math.floor(f32.length / ratio));
+  const out = new Int16Array(outN);
+  let sum = 0;
+  for (let i = 0; i < outN; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(f32.length, Math.floor((i + 1) * ratio));
+    let s = 0;
+    for (let j = a; j < b; j++) s += f32[j];
+    const v = Math.max(-1, Math.min(1, b > a ? s / (b - a) : (f32[a] || 0)));
+    out[i] = v < 0 ? v * 32768 : v * 32767;
+    sum += v * v;
+  }
+  const rms = Math.sqrt(sum / outN) * 32767;
+  voice.chunks.push(out);
+  const ms = outN / ASR_RATE * 1000;
+  voice.ms += ms;
+  if (rms >= ASR_VOICE_RMS) { voice.loud += ms; voice.silent = 0; }
+  else { voice.silent += ms; }
+  voiceDraw(rms);
+  if ((voice.loud >= ASR_MIN_MS && voice.silent >= ASR_SILENCE_MS) || voice.ms >= ASR_MAX_MS) voiceCut();
 }
 function stopVoice(msg, warn) {
+  if (!voice.on) { if (msg) voiceHint(msg, warn); return; }
   voice.on = false;
-  if (voice.rec) { try { voice.rec.stop(); } catch (e) {} }
-  voice.rec = null;
+  clearInterval(voice.sec);
+  try { if (voice.node) { voice.node.onaudioprocess = null; voice.node.disconnect(); } } catch (e) {}
+  try { if (voice.src) voice.src.disconnect(); } catch (e) {}
+  try { if (voice.stream) voice.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  try { if (voice.ctx && voice.ctx.state !== "closed") voice.ctx.close(); } catch (e) {}
+  voice.node = null; voice.src = null; voice.ctx = null; voice.stream = null;
+  if (voice.bars.length) voice.bars.forEach(b => { b.style.height = "4px"; });
+  if ($("c-wave")) $("c-wave").className = "wave";
+  voiceCut();                                   // 把最后一段（含未满静音阈值的）补上
   $("c-mic").textContent = "🎤 语音输入";
-  if (msg) voiceHint(msg, warn);
+  if (msg) voiceHint(msg, warn); else if (!voice.queue.length && !voice.busy) voicePump();
 }
-function startVoice() {
-  if (!SR) { voiceHint("这个浏览器不支持语音识别，请用 Chrome / Edge / Safari，或直接粘贴文字", true); return; }
-  const rec = new SR();
-  rec.lang = "zh-CN";
-  rec.continuous = true;
-  rec.interimResults = true;
-  voice.base = $("c-text").value.trim() ? $("c-text").value.replace(/\s*$/, "") + " " : "";
-  voice.final = ""; voice.interim = "";
-  rec.onresult = (e) => {
-    let fin = "", itr = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const r = e.results[i];
-      if (r.isFinal) fin += r[0].transcript; else itr += r[0].transcript;
-    }
-    if (fin) { voice.final += fin; voice.interim = ""; } else { voice.interim = itr; }
-    voicePaint();
+async function startVoice() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    voiceHint("这个浏览器不给网页用麦克风（也可能是 http 打开），请用 Chrome / Edge 打开 https 地址；也可直接粘贴文字", true);
+    return;
+  }
+  $("c-mic").disabled = true;
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}
+    });
+  } catch (e) {
+    $("c-mic").disabled = false;
+    const name = (e && e.name) || "";
+    const why = name === "NotAllowedError" || name === "SecurityError"
+        ? "麦克风权限被拒了：点地址栏左边的🔒或🎤 → 把「麦克风」改成允许 → 再点一次「语音输入」"
+      : name === "NotFoundError" || name === "OverconstrainedError"
+        ? "这台电脑没找到可用的麦克风（检查是否插了耳机、系统声音设置里有没有输入设备）"
+      : name === "NotReadableError" ? "麦克风被别的程序占用了（会议软件、录音软件），关掉再试"
+      : name === "NotSupportedError"
+        ? "浏览器不提供麦克风（这台电脑没装音频设备，或被系统策略禁用）；可用手机小程序录，或直接粘贴/手打文字"
+      : "打不开麦克风（" + (name || "未知原因") + "）；可以先用手机小程序录，或直接粘贴/手打文字";
+    voiceHint(why, true);
+    return;
+  }
+  $("c-mic").disabled = false;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) { stream.getTracks().forEach(t => t.stop()); voiceHint("这个浏览器不支持网页录音，请用 Chrome / Edge", true); return; }
+  let ctx = null;
+  try { ctx = new Ctx({sampleRate: ASR_RATE}); } catch (e) { ctx = null; }
+  if (!ctx) { try { ctx = new Ctx(); } catch (e) { ctx = null; } }
+  if (!ctx) { stream.getTracks().forEach(t => t.stop()); voiceHint("浏览器开不了音频通道，请重启浏览器再试", true); return; }
+  if (ctx.state === "suspended") { try { await ctx.resume(); } catch (e) {} }
+  const node = ctx.createScriptProcessor ? ctx.createScriptProcessor(4096, 1, 1) : null;
+  if (!node) {
+    stream.getTracks().forEach(t => t.stop()); ctx.close();
+    voiceHint("这个浏览器录音能力不足，请换 Chrome / Edge 最新版", true); return;
+  }
+  voice.ctx = ctx; voice.stream = stream;
+  voice.rate = ctx.sampleRate || ASR_RATE;
+  voice.src = ctx.createMediaStreamSource(stream);
+  const mute = ctx.createGain(); mute.gain.value = 0;   // 必须连到输出才回调，但不能把麦克风放出来
+  node.onaudioprocess = (ev) => {
+    if (!voice.on) return;
+    const f32 = ev.inputBuffer.getChannelData(0);
+    voiceFeed(new Float32Array(f32));
   };
-  rec.onerror = (e) => {
-    const map = { "not-allowed": "没有麦克风权限，请在地址栏允许后再点一次", "no-speech": "没听清，再说一次",
-      "audio-capture": "没找到麦克风", "network": "语音服务连不上（Chrome 的语音要连境外服务）；可换 Edge 浏览器，或用手机输入法的麦克风说话",
-      "language-not-supported": "设备缺少中文语音包，可改用键盘听写" };
-    stopVoice(map[e.error] || "语音识别暂时不可用，先手动输入或粘贴", true);
-  };
-  rec.onend = () => { if (voice.on) stopVoice("已停止，识别结果可直接修改，或点「AI 识别并预览」"); };
-  try { rec.start(); } catch (e) { voiceHint("无法启动语音，稍后再试", true); return; }
-  voice.rec = rec; voice.on = true;
+  voice.src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+  voice.node = node;
+  voice.on = true;
+  voice.base = $("c-text").value.trim() ? $("c-text").value.replace(/\s+$/, "") : "";
+  voice.text = ""; voice.failed = 0; voice.segs = 0; voice.quiet = 0;
+  voice.chunks = []; voice.ms = 0; voice.loud = 0; voice.silent = 0;
+  if ($("c-voice-live")) $("c-voice-live").hidden = false;
+  voice.t0 = Date.now(); $("c-voice-sec").textContent = "0.0s";
+  voice.sec = setInterval(() => {
+    $("c-voice-sec").textContent = ((Date.now() - voice.t0) / 1000).toFixed(1) + "s";
+  }, 100);
+  void stream;   // 提示里用不到，保留引用方便排查
   $("c-mic").textContent = "■ 结束语音";
-  voiceHint("正在听…说完点「结束语音」，文字会实时出现在上面");
+  voicePaint();
+  voiceHint("正在录：说话的声纹柱会变红并跳动，每说完一句停顿半秒就自动上屏；说完点「结束语音」");
 }
-$("c-mic").onclick = () => { if (voice.on) stopVoice("已停止。"); else startVoice(); };
+$("c-wave").innerHTML = Array.from({length: WAVE_BARS}, () => "<i></i>").join("");
+voice.bars = Array.from($("c-wave").children);
+$("c-mic").onclick = () => { if (voice.on) stopVoice("已停止，正在把最后一句转成文字…"); else startVoice(); };
 $("c-parse").onclick = parseCapture; $("c-commit").onclick = commitCapture; $("c-discard").onclick = discardCapture;
 $("w-load").onclick = loadWeekly;
 $("w-export").onclick = async () => {

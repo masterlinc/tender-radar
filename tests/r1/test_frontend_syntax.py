@@ -98,3 +98,27 @@ def test_home_cache_first_paint():
     wxml = (MP / "pages/index/index.wxml").read_text(encoding="utf-8")
     assert "skel" in wxml, "首页要有骨架屏，不能空白等"
     assert "stale-tip" in wxml, "缓存态要有「正在刷新」提示"
+
+
+def test_web_voice_uses_own_backend():
+    """F07 电脑端语音不能再走浏览器自带识别（它连境外服务，国内网络点了没反应）。"""
+    js = "\n".join(_scripts())
+    for bad in ("SpeechRecognition", "webkitSpeechRecognition"):
+        assert bad not in js, f"电脑端语音又回到 {bad}，国内基本连不上"
+    for token in ("getUserMedia", "/api/v1/transcriptions", "pcmToWav",
+                  "createScriptProcessor", "ASR_VOICE_RMS", "voiceCut("):
+        assert token in js, f"电脑端语音少了 {token}"
+    html = HTML.read_text(encoding="utf-8")
+    for token in ('id="c-wave"', 'id="c-live"', 'id="c-voice-sec"'):
+        assert token in html, f"缺少声纹/实时文字元素 {token}"
+
+
+def test_web_voice_pcm_units():
+    """F08 电脑端语音的降采样/断句/WAV 封装按真机块粒度跑一遍。"""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("本机没有 node，跳过")
+    f = ROOT / "tests" / "web" / "test_voice_pcm.js"
+    assert f.exists(), "缺少 tests/web/test_voice_pcm.js"
+    r = subprocess.run([node, str(f)], capture_output=True, text=True, cwd=str(ROOT))
+    assert r.returncode == 0, "电脑端语音单元测试未通过：\n" + (r.stdout[-1500:] + r.stderr[-800:])
