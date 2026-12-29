@@ -413,6 +413,10 @@ def list_projects():
         elif scope == "dismissed":
             cond.append("p.id IN (SELECT project_id FROM dismissal WHERE user_id=?)")
             args.append(g.member["id"])
+        elif scope == "dept":
+            # 本部门全部项目（含已认领、各阶段）：主管、账号管理员、公司级可见；普通成员看不到
+            if not (policy.can_manage_dept(dept) or g.policy["can"]["companyView"]):
+                raise ApiError(403, "FORBIDDEN", "只有本部门主管及以上可以查看部门全部项目")
         else:  # pool
             cond.append("p.owner_id IS NULL AND p.kind IN ('lead','tender') AND p.state='open'")
             cond.append("p.id NOT IN (SELECT project_id FROM dismissal WHERE user_id=?)")

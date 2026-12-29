@@ -107,6 +107,11 @@ def test_p1_owner_runs_the_company(env):
     assert revoked.status_code == 422                                # P1-06 最后一个所有者受保护
     assert revoked.get_json()["code"] == "LAST_OWNER"
 
+    claimed = env.project(env.med, env.ids["peer_med"], None, "医疗-已认领项目")
+    dview = c.get(f"/api/v1/projects?deptId={env.med}&scope=dept")
+    assert dview.status_code == 200                                   # P1-07 部门全部可看
+    assert any(x["id"] == claimed for x in dview.get_json()["items"])  # P1-08 别人已认领的也在
+
 
 # ============================ P2 admin ============================
 
@@ -167,6 +172,8 @@ def test_p3_executive_reads_everything_edits_nothing(env):
     assert c.get("/api/v1/members").status_code == 200                       # P3-07 能看通讯录
     assert post(c, "/api/v1/members", json={"login": "x9", "display": "x", "preset": "member",
                                            "deptId": env.edu, "reason": "试"}).status_code == 403  # P3-08 不能邀请
+    dv = c.get(f"/api/v1/projects?deptId={env.edu}&scope=dept")
+    assert dv.status_code == 200                                      # P3-09 高管能看部门全部项目
 
 
 # ============================ P4 manager ============================
@@ -198,9 +205,13 @@ def test_p4_manager_runs_own_dept_only(env):
     assert inv.status_code == 403                                            # P4-07 不能邀请账号
 
     share = post(c, "/api/v1/access-requests",
-                 json={"action": "grant", "duty": "contributor", "scopeId": p_other,
-                       "endsAt": ends_in(env, 7), "reason": "让他盯这个项目"})
+                 json={"action": "grant", "subjectId": peer, "duty": "contributor",
+                       "scopeId": p_other, "endsAt": ends_in(env, 7), "reason": "让他盯这个项目"})
     assert share.status_code in (201, 202)                                   # P4-08 能派项目协作
+    dv = c.get(f"/api/v1/projects?scope=dept")
+    assert dv.status_code == 200                                             # P4-09 本部门全部可看
+    assert {x["id"] for x in dv.get_json()["items"]} >= {p_other, p_pool}     # P4-10 含同事与已认领
+    assert c.get(f"/api/v1/projects?deptId={env.med}&scope=dept").status_code == 404  # P4-11 跨部门不行
 
 
 # ============================ P5 member ============================
@@ -242,7 +253,8 @@ def test_p5_member_records_and_owns_only_own(env):
     assert c.get("/api/v1/members").status_code == 200                        # P5-10 只看得到本部门通讯录
     assert post(c, "/api/v1/members", json={"login": "y9", "display": "y", "preset": "member",
                                            "deptId": env.edu, "reason": "试"}).status_code == 403  # P5-11 不能邀请
-    assert c.get("/api/v1/business-summary").status_code == 403               # P5-11 不看经营
+    assert c.get("/api/v1/business-summary").status_code == 403               # P5-12 不看经营
+    assert c.get("/api/v1/projects?scope=dept").status_code == 403            # P5-13 没有部门全部视图
 
 
 # ============================ P6 contributor ============================

@@ -267,6 +267,7 @@ details.faq p { margin:8px 0 0; font-size:13px; color:#495062; line-height:1.8; 
     <div class="card" style="margin-bottom:14px">
       <div class="inline">
         <select id="p-scope" style="max-width:150px">
+          <option value="dept" hidden>本部门全部</option>
           <option value="pool">待认领</option>
           <option value="mine">我跟进的</option>
           <option value="results">结果与情报</option>
@@ -484,6 +485,8 @@ function applySession(me) {
   const teamBtn = document.querySelector('nav button[data-view="team"]');
   // 账号管理员管人；部门主管也能看本部门并分派协作（只是不能邀请新账号）
   const isMgr = Object.values(S.caps.depts || {}).some(ds => ds.includes("manager"));
+  const deptOpt = Array.from($("p-scope").options).find(o => o.value === "dept");
+  if (deptOpt) deptOpt.hidden = !(isMgr || S.caps.adminAll || S.caps.companyView);
   if (teamBtn) teamBtn.hidden = !(S.caps.manageMembers || isMgr);
   $("t-invite").hidden = !S.caps.manageMembers;
   $("t-login").hidden = !S.caps.manageMembers;
